@@ -23,6 +23,8 @@ interface LineageState {
   eveCd?: number; eveLeft?: number; fine?: boolean; autoFly?: boolean;
   /** Dowry carried from the last colony, still to be unpacked into stores as room allows. */
   dowry?: Record<string, number>;
+  /** Beetle ivory: amassed from colony to colony, for a long-term upgrade still to come (Nate, Dec 11). */
+  ivory?: number;
 }
 const S = (ctx: Context) => ctx.state.lineage as LineageState;
 const P = (ctx: Context, id: keyof typeof LINEAGE.perks) => S(ctx).perks[id] ?? 0;
@@ -82,6 +84,7 @@ function fly(ctx: Context) {
   s.flights++; s.total += gain; s.best = Math.max(s.best, gain);
   // the dowry: from the 3rd flight on, the queen carries a share of the food and soil
   s.dowry = s.flights >= LINEAGE.dowry.after ? Object.fromEntries(LINEAGE.dowry.ids.map((r) => [r, Math.floor(ctx.res.amt(r) * LINEAGE.dowry.share)])) : undefined;
+  s.ivory = ctx.res.has('ivory') ? ctx.res.amt('ivory') : 0;
   ctx.flags.add('legacy:flown');
   ctx.rebirth();
 }
@@ -157,6 +160,7 @@ export const lineage: GameSystem = {
       s.pending = false;
       ctx.res.set('lineage', s.total - spent(ctx));
       ctx.res.set('food', BROOD.flightStartFood);
+      if (s.ivory) ctx.res.set('ivory', s.ivory);
       const swarm = LINEAGE.perks.swarm.per * P(ctx, 'swarm');
       if (swarm) { ctx.res.setCapBonus('ant', 'swarm', swarm); ctx.res.set('ant', swarm); }
       if (trait(ctx, 'warborn')) ctx.flags.add('tech:martial');

@@ -1060,7 +1060,7 @@ export const RES_DESC: Record<string, string> = {
   fibre: 'Brought home by expeditions and from grass on the Map. Pays for land claims, harbours and rafts. Twig lofts hold more.',
   pebble: 'Brought home by expeditions, from stones on the Map, and dug up by diggers once the Map is open. Pays for outposts and fortifications. Soil pits hold more.',
   brick: 'Pressed from soil by brickmakers. Builds Guard posts, Worker halls and other sturdy chambers. Soil pits hold more.',
-  ivory: 'A rare find at rumoured places. Pack mules bring home more. Kept until spent.',
+  ivory: 'A rare find at rumoured places. Pack mules bring home more. Kept through flights.',
   navmark: 'Earned by boats that come home: one for every 2 minutes on the water. Buys navigation upgrades on the Waters tab. Kept until spent.',
   captmark: 'Earned by winged sorties that come home: more for farther cells. Buys flight upgrades in the World view of the Map. Kept until spent.',
   resin: 'Brought home by expeditions and from stones on the Map. Seals chambers, granaries and hulls. Resin vats hold more.',

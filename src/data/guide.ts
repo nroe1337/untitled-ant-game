@@ -339,7 +339,7 @@ export const GUIDE: GuidePage[] = [
     goal: 'Know what a flight keeps, what it loses, and what to build up from colony to colony.',
     steps: [
       { head: 'What a flight keeps', do: [
-        '|lineage| and its perks, wonder levels and blueprints, crown levels, princess traits, and every tile you hold on the {Map}.',
+        '|lineage| and its perks, wonder levels and blueprints, crown levels, princess traits, |ivory|, and every tile you hold on the {Map}.',
         'The {Archive}, {Records} and {Genome} keep filling from colony to colony.',
       ] },
       { head: 'What starts over', do: [

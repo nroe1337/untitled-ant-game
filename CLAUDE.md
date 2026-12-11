@@ -28,6 +28,8 @@ new standing rule in a thread, add it here in the same pull request.
   Optional side research is fine. Milestones should count buildings or deeds, not full stores.
 - Map variants and loot (Nate, Nov 18): nothing on the map disappears, and nothing on the surface adds mould (mould is a nest thing).
   Relics may be flat bonuses.
+- Beetle ivory (Nate, Dec 11): for now it is only amassed, kept through flights (lineage state). Later it becomes the material
+  for a long-term upgrade; don't spend it on anything else meanwhile.
 - Start new bonuses small (e.g. 10% rather than 25% or 50%). It's easier to buff later than to nerf.
 - Show Nate a mockup (an HTML page with a screenshot) of any new screen before coding it.
 - Effect and UI text (what a crown, chamber or button does) stays short and plain: say what it does.
