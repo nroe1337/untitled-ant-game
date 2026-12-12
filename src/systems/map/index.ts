@@ -450,6 +450,8 @@ export const map: GameSystem = {
     const s = S(ctx);
     placeStrongholds(s);
     if (!s.varV) rollVariants(s);
+    // expedition parties map the ground they walk through (Nate, Dec 11): the fog lifts one tile around the head of the column
+    for (const e of partiesOf(ctx)) if (e.out) { const [x, y] = partyAt(e, e.q); reveal(ctx, Math.floor(x), Math.floor(y), 1); }
     if (!s.lootV) placeLoot(s);
     s.tiles.forEach((t, i) => { if (t.l && t.o === 'you') collect(ctx, i); });
     const vm = variantMods(ctx);
