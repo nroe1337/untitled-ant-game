@@ -233,6 +233,9 @@ const FEATS: { id: string; name: string; desc: string; hidden?: boolean; test: (
   { id: 'canopy5', name: 'Above the grass', desc: 'Raise the Canopy to level 5.', test: (c) => wonderLvl(c, 'canopy') >= 5 },
   { id: 'fourways', name: 'Four ways of life', desc: 'Raise all four wonders to level 5.', test: (c) => ['thatch', 'bivouac', 'vault', 'canopy'].every((id) => wonderLvl(c, id) >= 5) },
   { id: 'hoard', name: 'A golden hoard', desc: 'Hold 600,000 honey in the vault.', test: (c) => (st(c).wonders?.vault?.food ?? 0) >= 600000 },
+  { id: 'beast1', name: 'Big game', desc: 'Bring down a great beast.', test: (c) => (st(c).map?.trophies?.length ?? 0) >= 1 },
+  { id: 'beast4', name: 'The garden is quiet', desc: 'Bring down all four great beasts in one colony.', test: (c) => { const m = st(c).map; return !!m?.beastsPlaced && (m.lastBeasts?.length ?? 0) >= 4 && !(m.beasts ?? []).some((b: { dead?: boolean }) => !b.dead); } },
+  { id: 'beast8', name: 'Every beast in the garden', desc: 'Take a trophy from all eight great beasts.', test: (c) => (st(c).map?.trophies?.length ?? 0) >= 8 },
   { id: 'fine', name: 'A fine evening', desc: 'Send a nuptial flight on a fine evening.', test: () => false },
   { id: 'traits3', name: 'Her mother\'s daughters', desc: 'Give your line 3 princess traits.', test: (c) => (st(c).lineage?.traits?.length ?? 0) >= 3 },
   { id: 'gene', name: 'Bred true', desc: 'Fix a gene in the Genome.', test: (c) => Object.values((st(c).genome?.expr ?? {}) as Record<string, number>).some((n) => n >= 4) },
@@ -434,17 +437,36 @@ export const stats: GameSystem = {
 };
 
 /** Achievements get their own tab next to Records. State stays in stats (ctx.state.stats.feats). */
+/** Achievements are shown in folding sections (Nate, Dec 12: there are a lot of them). Anything not listed goes under Other. */
+const SECTIONS: [string, string[]][] = [
+  ['The nest', ['first', 'twenty', 'hundred', 'full', 'deep', 'bigenough', 'waiting', 'queuefull', 'nation', 'antfarm', 'city', 'warren', 'longhall', 'packed', 'pantry', 'dirtpile', 'sticks', 'spun', 'larder', 'garden', 'spotless', 'overgrown', 'rework', 'rework3', 'rework5', 'wellread', 'studious', 'scholars', 'winter', 'winter5', 'lean', 'proud', 'fed']],
+  ['Queen and brood', ['tended', 'nursery', 'oneeach', 'allhands', 'fiddly', 'council', 'moods', 'jelly10', 'crown', 'crown10', 'decree', 'posts', 'bigheads', 'eyes', 'army', 'shepherds', 'shoo', 'patient', 'traits3', 'gene']],
+  ['Surface and Map', ['sky', 'claim5', 'claim25', 'outpost', 'everywhere', 'grounds', 'bridge', 'trips25', 'toll', 'safe10', 'luckyfew', 'wipe1', 'wipe3', 'oldhands', 'marks50', 'marks90', 'scenic', 'amber10', 'rumour', 'rumour10', 'ivory', 'sweet', 'crumbs']],
+  ['War', ['rival', 'wave25', 'champ', 'goliath', 'feet', 'patched', 'nottoday', 'flawless', 'nowalls', 'peace', 'streak10', 'warband', 'night', 'campaign', 'spider', 'trophy1', 'trophy5', 'husks', 'skulls', 'hold1', 'hold3', 'garrison', 'beast1', 'beast4', 'beast8']],
+  ['Wonders', ['blueprint', 'blueprints', 'wonder1', 'wonder5', 'thatch5', 'bivouac5', 'vault5', 'canopy5', 'fourways', 'hoard']],
+  ['Flights and the line', ['flight1', 'flight5', 'flight10', 'swift', 'fine', 'newtricks', 'shortreign', 'longreign', 'lvl50', 'lvl100', 'perks10', 'accord3', 'settled']],
+  ['Water and beyond', ['sail', 'seaworthy', 'shore', 'settle3', 'sky10', 'kinquest', 'sworn', 'migrate']],
+  ['Oddities', ['nice', 'blaze', 'jackpot', 'leet', 'answer']],
+];
+const sectionOf = (id: string) => SECTIONS.find(([, ids]) => ids.includes(id))?.[0] ?? 'Other';
+
 export const achievements: GameSystem = {
   id: 'achievements',
   init() {},
   panel: (() => {
     let head: HTMLElement, featList: HTMLElement;
+    const secs: Record<string, { root: HTMLElement; list: HTMLElement; count: HTMLElement }> = {};
     return {
       title: 'Achievements',
       group: 'Legacy',
       mount(root) {
         head = el('h3');
-        featList = el('div.feats');
+        featList = el('div');
+        for (const name of [...SECTIONS.map(([n]) => n), 'Other']) {
+          const list = el('div.feats'), count = el('span.count');
+          secs[name] = { root: el('details.fold', {}, el('summary', {}, name + ' ', count), list), list, count };
+          featList.append(secs[name].root);
+        }
         root.append(el('p.flavor', {}, 'Deeds the old ants still tell of, one generation to the next.'), head, featList);
       },
       update(_root, ctx) {
@@ -454,7 +476,17 @@ export const achievements: GameSystem = {
         const sig = Object.keys(s.feats).join(',');
         if (featList.dataset.sig !== sig) {
           featList.dataset.sig = sig;
-          featList.replaceChildren(...FEATS.map((f) => {
+          const cards: Record<string, HTMLElement[]> = {};
+          for (const f of FEATS) (cards[sectionOf(f.id)] ??= []).push(card(f));
+          for (const [name, sec] of Object.entries(secs)) {
+            const fs = FEATS.filter((f) => sectionOf(f.id) === name);
+            sec.root.hidden = !fs.length;
+            sec.list.replaceChildren(...(cards[name] ?? []));
+            sec.count.textContent = `${fs.filter((f) => s.feats[f.id] !== undefined).length} of ${fs.length}`;
+          }
+        }
+        function card(f: (typeof FEATS)[number]) {
+          {
             const when = s.feats[f.id];
             const secret = f.hidden && when === undefined;
             // hidden ones show an empty frame until earned, so the icon gives nothing away
@@ -467,7 +499,7 @@ export const achievements: GameSystem = {
               ? [el('div', {}, f.desc), el('div.teffect', {}, `Earned ${hms(when)} into your line.`)]
               : [el('div', {}, 'Not earned yet.')]);
             return card;
-          }));
+          }
         }
       },
     };
