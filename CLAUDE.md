@@ -129,5 +129,6 @@ new standing rule in a thread, add it here in the same pull request.
 - A blanket / tapestry mechanic (Nate, Dec 12: he likes blankets; where it fits is still open). Nate's shape: a hanging cloth
   of rows (a table), each row with text beside it saying what it gives. Motifs are earned from deeds and placed in rows; they
   can be rearranged, and combos of motifs in a row (order doesn't matter) give different bonuses. A row only works once its
-  motifs are woven in (locked); unweaving to reconfigure costs more ivory and time. Beetle ivory lengthens the
+  motifs are woven in (locked); unweaving to reconfigure costs more ivory and time. The whole tapestry
+  (motifs, rows, woven bonuses) persists through flights: it is the line's history. Beetle ivory lengthens the
   loom (more rows). Mockup: project files `ant-game/mockups/tapestry.html`.
