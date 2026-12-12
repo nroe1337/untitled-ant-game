@@ -559,11 +559,59 @@ export const WAR = {
         rule: 'The antlions dig for you. Enemy tiles slowly lose their defence, up to 40%. A won campaign uses it up.' },
     },
   },
+  /**
+   * Great beasts (Nate, Dec 12): huge animals on the Map, 2x2 tiles each, fought by campaigns like a stronghold.
+   * A beast takes several assaults: an assault deals a wound for every `wound` of strength, wounds stay between
+   * assaults and heal one every `heal` seconds. Each assault pays `per` chitin a wound; the kill pays ivory, chitin,
+   * honours and (the first time only) a trophy kept for good. The carcass stays on the Map as your land.
+   * There are 8 beasts and `show` of them live in each colony, rolled at random after the first flight (the first colony
+   * always meets `first`). Each has its own catch:
+   *   cap: at most this many wounds an assault. move: crawls up to 3 tiles every `move` s; an assault that arrives after
+   *   it moved finds nothing. swallow: eats this many soldiers each assault; winter: wounds count this many times in winter.
+   *   ambush: an army under this size loses twice as many. prey: kills this share of the colony's workers each assault.
+   *   heal: its own heal time. slow: the march takes this many times as long.
+   */
+  beasts: {
+    ring: [8, 16] as [number, number], apart: 6, show: 4, heal: 1200, honours: 10, carcass: 0.02, move: 480, moveBy: 3,
+    first: ['beetle', 'centipede', 'toad', 'mantis'],
+    kinds: {
+      beetle: { name: 'The ground beetle', real: 'A black beetle the size of a stone, old and slow.', hp: 10, wound: 14, loss: 0.12, ivory: 6, chitin: 40, per: 4, cap: 2,
+        catch: 'Armoured. An assault deals at most 2 wounds, however big the army.',
+        trophy: { name: 'Beetle shell', desc: 'Raids are 5% smaller.', mods: { raidSize: -0.05 } } },
+      centipede: { name: 'The centipede', real: 'It runs under the leaves at night and never stays put.', hp: 10, wound: 12, loss: 0.2, ivory: 4, chitin: 30, per: 4, move: 1,
+        catch: 'It moves. Every 8 minutes it crawls up to 3 tiles; an assault that arrives after it moved finds nothing. It bites hard.',
+        trophy: { name: 'Hundred legs', desc: 'Expeditions walk 5% faster.', mods: { expSpeed: 0.05 } } },
+      toad: { name: 'The toad by the stream', real: 'It sits by the water and eats whatever walks past.', hp: 16, wound: 16, loss: 0.1, ivory: 8, chitin: 60, per: 4, swallow: 10, winter: 2, water: 1,
+        catch: 'It swallows 10 soldiers on every assault. In winter it sleeps, and every wound counts twice.',
+        trophy: { name: "Toad's eye", desc: 'Expeditions bring home 5% more.', mods: { expLoot: 0.05 } } },
+      mantis: { name: 'The mantis', real: 'It stands so still in the grass that scouts walk past it.', hp: 12, wound: 14, loss: 0.12, ivory: 5, chitin: 40, per: 4, ambush: 40,
+        catch: 'It strikes from hiding. An army under 40 soldiers loses twice as many.',
+        trophy: { name: 'Mantis claw', desc: 'Soldiers fight 3% harder.', mods: { soldierPower: 0.03 } } },
+      wolf: { name: 'The wolf spider', real: 'A hunter with eight eyes. It does not wait in a web.', hp: 12, wound: 15, loss: 0.12, ivory: 6, chitin: 50, per: 4, prey: 0.03,
+        catch: 'It follows the army home and hunts at the door: every assault costs 3% of your workers too.',
+        trophy: { name: 'Wolf spider fang', desc: '+3 defence.', mods: { defence: 3 } } },
+      molecricket: { name: 'The mole cricket', real: 'It digs faster than a whole shift of diggers.', hp: 12, wound: 13, loss: 0.12, ivory: 5, chitin: 40, per: 4, heal: 300,
+        catch: 'It digs in and heals fast: a wound every 5 minutes, not 20. Strike again quickly.',
+        trophy: { name: 'Digging claw', desc: 'Outposts cost 5% less.', mods: { outpostCost: -0.05 } } },
+      slug: { name: 'The great slug', real: 'It leaves a road of slime wherever it goes.', hp: 14, wound: 12, loss: 0.06, ivory: 5, chitin: 30, per: 3, slow: 2,
+        catch: 'Slow going: the march takes twice as long through the slime, but it kills few.',
+        trophy: { name: 'Slime road', desc: 'Claiming land costs 5% less.', mods: { claimCost: -0.05 } } },
+      earwig: { name: 'The earwig', real: 'It guards its eggs under a stone and lets nothing near.', hp: 12, wound: 9, loss: 0.2, ivory: 5, chitin: 40, per: 4,
+        catch: 'Its pincers kill 1 soldier in 5, but its body is soft: wounds come easily.',
+        trophy: { name: 'Earwig pincers', desc: 'Majors bite 5% harder.', mods: { majorAtk: 0.05 } } },
+    } as Record<string, BeastKind>,
+  },
   loot: {
     rival: { chitin: [2, 4], food: [10, 25] },
     spider: { venom: [1, 3], chitin: [3, 6] },
   } as Record<string, Record<string, [number, number]>>,
 };
+
+export interface BeastKind {
+  name: string; real: string; catch: string; hp: number; wound: number; loss: number; ivory: number; chitin: number; per: number;
+  cap?: number; move?: number; swallow?: number; winter?: number; water?: number; ambush?: number; prey?: number; heal?: number; slow?: number;
+  trophy: { name: string; desc: string; mods: Record<string, number> };
+}
 
 export const RESEARCH = {
   knowledgeCap: 30,
