@@ -126,10 +126,7 @@ new standing rule in a thread, add it here in the same pull request.
 - Next up: Nate's week of playtesting, then the three new castes, the zoom-out steps, colony curses and the balance pass.
 - Later ideas Nate liked: building the placeholder screens that techs point at (`screen` tags in techs2.ts),
   a balance playtest pass, and colony curses.
-- A blanket / tapestry mechanic (Nate, Dec 12: he likes blankets; where it fits is still open). Nate's shape: a hanging cloth
-  of rows (a table), each row with text beside it saying what it gives. Motifs are earned from deeds and placed in rows; they
-  can be rearranged, and combos of motifs in a row (order doesn't matter) give different bonuses. A row only works once its
-  motifs are woven in (locked); unweaving to reconfigure costs more ivory and time. The whole tapestry
-  (motifs, rows, woven bonuses) persists through flights: it is the line's history. It grows very slowly and
-  stays hidden until a few flights in (Nate, Dec 12). Beetle ivory lengthens the
-  loom (more rows). Mockup: project files `ant-game/mockups/tapestry.html`.
+- The tapestry (Nate, Dec 12): the planned midgame mechanic, opening after the third flight. Rows of 3 motifs earned from deeds;
+  combos (order doesn't matter) change rules once woven in (locked; unpicking costs ivory and time); beetle ivory adds rows;
+  it persists through flights and grows slowly. Plan, motifs and patterns: `docs/tapestry.md`. Consider long-term balance:
+  bonuses are permanent, so keep them small and the big rule changes rare.
