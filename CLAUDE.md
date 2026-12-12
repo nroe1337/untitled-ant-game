@@ -108,7 +108,8 @@ new standing rule in a thread, add it here in the same pull request.
 - Caste posts (PR #211) replaced the caste upgrade tracks. Still to do from that pitch: one new caste per later age
   (wire ants for Settlement, sun carriers for Industry, daughter queens for Network).
 - Stronghold tiles: termite mound, wasp nest, antlion pits, with the majors' Garrison post. Tile art is 8x8, drawn in code (`SH_ART` in the map system).
-- Map (Nov 17): 4 zoom levels (`MAP.zooms`, start 32x20) and a see-through minimap that folds away.
+- Map (Nov 17): 4 zoom levels (`MAP.zooms`, start 32x20) and a see-through minimap that folds away. Expedition parties lift the fog one tile
+  around them as they walk out (Nate, Dec 11).
 - Honey Vault (Dec 11, replaces Nov 17): the vault is a hoard, not a famine guard (starving rarely happens, and living on it was
   managerial overhead). Overflow food goes in by itself; the wonder rises by food banked. Thresholds of food held switch rules on
   (pay food costs, buy a rumour, turn into jelly, buy off raiders), so spending is a choice. Thresholds are big (20x the first draft) with
