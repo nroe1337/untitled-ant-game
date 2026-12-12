@@ -703,7 +703,7 @@ abandonWrap = el('div.row', {}, abandon);
         if (view === 'cell') P.cell(ctx);
         if (view !== 'garden') return;
         hoverI = cam.hover;
-        drawMap(cam.source, s, (i) => inReach(ctx, i), [ctx.mods.get('firesTier'), ctx.mods.get('watchTier'), ctx.mods.get('roadsTier')], { bridges: ctx.state.castes?.bridges ?? [], nests: ctx.state.castes?.nests ?? [], forts: ctx.state.castes?.forts ?? [], camp: campAt(ctx), march: marchOf(ctx), marchKind: (ctx.state.war as { next?: { kind: string } } | undefined)?.next?.kind, parties: partiesOf(ctx), scouts: scoutsOf(ctx) });
+        drawMap(cam.source, s, (i) => inReach(ctx, i), [ctx.mods.get('firesTier'), ctx.mods.get('watchTier'), ctx.mods.get('roadsTier')], { bridges: ctx.state.castes?.bridges ?? [], nests: ctx.state.castes?.nests ?? [], forts: ctx.state.castes?.forts ?? [], camp: campAt(ctx), home: homeArt(ctx), march: marchOf(ctx), marchKind: (ctx.state.war as { next?: { kind: string } } | undefined)?.next?.kind, parties: partiesOf(ctx), scouts: scoutsOf(ctx) });
         autoWrap.hidden = !ctx.flags.has('tech:frontier');
         lookBox.hidden = !ctx.flags.has('tech:lookouts');
         if (!lookBox.hidden) {
@@ -896,6 +896,12 @@ if (tilePost(ctx, 'bridge', i) === 'there') rows.push(['Living bridge', `Held by
 /** Paint the whole garden into the camera's source canvas. Hover is drawn by the camera. */
 /** stones: the Signal Stones' trait tiers (beacon fires, watch posts, paved roads), drawn on outposts and near tiles. */
 /** Stronghold tile art, 8x8, one letter per pixel ('.' leaves the ground showing). */
+/** The home tile's art: this colony's wonder at its kept level, once it has one. */
+function homeArt(ctx: Context) {
+  const w = ctx.state.wonders as { pick?: string | null; levels?: Record<string, number> } | undefined;
+  const a = w?.pick ? WONDER_ART[w.pick] : undefined, L = w?.pick ? w.levels?.[w.pick] ?? 0 : 0;
+  return a && L >= 1 ? { rows: a.frames[Math.min(L, a.frames.length) - 1], pal: a.pal } : null;
+}
 const SH_ART: Record<Stronghold, { rows: string[]; pal: Record<string, string> }> = {
   // a tall mud spire with air holes, wider at the foot
   termite: { pal: { a: '#4a2f1b', b: '#a8733f', c: '#c9955a', k: '#1c1612' }, rows: [
@@ -949,6 +955,37 @@ const HOME_ART: Record<'nest' | 'outpost', { rows: string[]; pal: Record<string,
     'obbbbbbo',
     'oooooooo'] },
 };
+/** Wonder art on the home tile (Nate, Dec 11): once a colony picks its wonder, the nest shows it, growing with the wonder's kept level (1 to 5). */
+const WONDER_ART: Record<string, { pal: Record<string, string>; frames: string[][] }> = {
+  thatch: { pal: {"N": "#c9a85a", "h": "#e0a030", "k": "#0d0a08", "n": "#6b4a24", "o": "#1c1612", "r": PAL.you, "y": "#f0d36a"}, frames: [
+    ['........', '.....r..', '...nnr..', '..nNNn..', '.nNkkNn.', 'nNkkkkNn', 'nNNnNNNn', 'oooooooo'],
+    ['.....r..', '...nnr..', '..nNNn..', '.nNnNNn.', '.nNkkNn.', 'nNkkkkNn', 'nNNnNNnN', 'oooooooo'],
+    ['...hh...', '..nNNn..', '.nNnNNn.', '.nNNnNn.', 'nNnkkNNn', 'nNkkkkNn', 'NNnNNnNN', 'oooooooo'],
+    ['.h.hh.h.', '..nNNn..', '.nNnNNn.', 'nNNNnNNn', 'nNnkkNNn', 'nNkkkkNn', 'NNnNNnNN', 'nnnnnnnn'],
+    ['..ryy...', '..nNNn..', '.nNnNNn.', 'nNNNnNNn', 'nNnkkNNn', 'nNkkkkNn', 'NNnNNnNN', 'hnnhnnhn'],
+  ] },
+  bivouac: { pal: {"A": "#7a2f18", "a": "#c4532f", "b": "#a8733f", "c": "#d9a86a", "g": "#d4b23a", "k": "#0d0a08", "o": "#1c1612", "r": PAL.you}, frames: [
+    ['...oor..', '..obco..', '.obccbo.', 'aobkkboa', 'obkkkkbo', 'aobbbcba', 'abcbbbba', 'aoaoaoao'],
+    ['...oor..', '..obco..', 'aobccboa', 'aobkkboa', 'obkkkkbo', 'AaAaAaAa', 'aAaAaAaA', 'oooooooo'],
+    ['..aoora.', '.aobcoa.', 'aAaAaAaA', 'AaAaAaAa', 'aAkkkkAa', 'AaAaAaAa', 'aAaAaAaA', 'oooooooo'],
+    ['...rrg..', '..aArg..', '.aAaAaA.', 'aAaAaAaA', 'AaAkkAaA', 'aAkkkkAa', 'AaAaAaAa', 'aAaAaAaA'],
+    ['.rrg.rrg', '.aAgaArg', 'aAaAaAaA', 'AaAaAaAa', 'aAakkaAa', 'AakkkkaA', 'aAaAaAaA', 'AaAaAaAa'],
+  ] },
+  vault: { pal: {"H": "#f8d070", "b": "#a8733f", "c": "#d9a86a", "g": "#d4b23a", "h": "#e0a030", "k": "#0d0a08", "o": "#1c1612", "r": PAL.you, "y": "#f0d36a"}, frames: [
+    ['...oor..', '..obco..', '.obccbo.', '.obhkbor', 'obkkkkbo', 'obbbbcbo', 'rbcbbbbo', 'oooooooo'],
+    ['...oor..', '..obco..', '.obccbo.', '.obhhbor', 'obkhkkbo', 'obbbbcbo', 'rbcbbbbo', 'oooooooo'],
+    ['...oor..', '..obco..', '.ohHhho.', '.ohhHhor', 'ohkhhkho', 'obbbbcbo', 'rbcbbbbo', 'oooooooo'],
+    ['...oor..', '..ohHo..', '.ohHhho.', '.ohhHhor', 'ohHhhHho', 'ohhHhhho', 'rbcbbbbo', 'oooooooo'],
+    ['...yyg..', '..ohHo..', '.oHhHHo.', '.ohHhHoy', 'oHhHHhHo', 'ohHhhHho', 'yHhhHhHy', 'hhhhhhhh'],
+  ] },
+  canopy: { pal: {"L": "#8fb85a", "b": "#a8733f", "c": "#d9a86a", "g": "#d4b23a", "k": "#0d0a08", "l": "#5f8a3a", "o": "#1c1612", "r": PAL.you, "t": "#5a3a22"}, frames: [
+    ['..lLl...', '...t.o..', '..otco..', '.obtcbo.', '.obkkbor', 'obkkkkbo', 'rbbbbcbo', 'oooooooo'],
+    ['.lLLLl..', '..lLl...', '...t....', '..obto..', '.obktbor', 'obkkkkbo', 'rbbbbcbo', 'oooooooo'],
+    ['lLlLLLl.', '.lLLLLl.', '..lLl...', '...tt...', '..ottbo.', '.obkkbor', 'obkkkkbo', 'oooooooo'],
+    ['LlLLrLlL', 'lLLlrLLl', '.lLLLLl.', '..lttl..', '...tt...', '..ottbo.', '.obkkbor', 'oooooooo'],
+    ['LlLLrgLl', 'lLLlrLLL', 'LlLLLLlL', 'lLlttlLl', '..ltt...', '..ottbo.', '.obkkbor', 'oooooooo'],
+  ] },
+};
 /** Each variant's marks on its terrain colour: [x, y, w, h, colour]. Index 0 (plain) has none. */
 type Marks = [number, number, number, number, string][];
 const VAR_ART: Record<string, Marks[]> = {
@@ -972,7 +1009,7 @@ function drawStronghold(c: CanvasRenderingContext2D, kind: Stronghold, X: number
   const a = SH_ART[kind];
   a.rows.forEach((r, y) => { for (let x = 0; x < 8; x++) if (r[x] !== '.') rect(c, X + x, Y + y, 1, 1, a.pal[r[x]]); });
 }
-function drawMap(cv: HTMLCanvasElement, s: MapState, reach: (i: number) => boolean, stones: [number, number, number] = [0, 0, 0], posts: { bridges: number[]; nests: number[]; forts: number[]; camp?: number | null; march?: number | null; marchKind?: string; parties?: PartyOnMap[]; scouts?: ScoutsOnMap[] } = { bridges: [], nests: [], forts: [] }) {
+function drawMap(cv: HTMLCanvasElement, s: MapState, reach: (i: number) => boolean, stones: [number, number, number] = [0, 0, 0], posts: { bridges: number[]; nests: number[]; forts: number[]; camp?: number | null; home?: { rows: string[]; pal: Record<string, string> } | null; march?: number | null; marchKind?: string; parties?: PartyOnMap[]; scouts?: ScoutsOnMap[] } = { bridges: [], nests: [], forts: [] }) {
   const c = setup(cv);
   const T = 8;
   const near = s.tiles.map((t, i) => t.seen && reach(i));
@@ -999,7 +1036,7 @@ function drawMap(cv: HTMLCanvasElement, s: MapState, reach: (i: number) => boole
       if (n(0, 1) !== tile.o) rect(c, X, Y + T - 1, T, 1, col);
       if (n(-1, 0) !== tile.o) rect(c, X, Y, 1, T, col);
       if (n(1, 0) !== tile.o) rect(c, X + T - 1, Y, 1, T, col);
-      if (tile.o === 'you' && tile.core) drawArt(c, HOME_ART.nest, X, Y);
+      if (tile.o === 'you' && tile.core) drawArt(c, posts.home ?? HOME_ART.nest, X, Y);
       else if (tile.o === 'you' && tile.outpost) drawArt(c, HOME_ART.outpost, X, Y);
       else if (tile.core) rect(c, X + 2, Y + 2, 4, 4, col);
       else if (tile.outpost) rect(c, X + 3, Y + 3, 2, 2, col);

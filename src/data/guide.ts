@@ -325,6 +325,7 @@ export const GUIDE: GuidePage[] = [
         'Footings: the wonder switches on, at the levels your line already owns.',
         'Body: from here on its price is paid.',
         'Crown: the wonder gains a level for good. The new level works at once.',
+        'Your home on the {Map} takes the shape of the colony\'s wonder, and grows with every level.',
       ], tip: 'The first time you raise a wonder your line owns no levels, so you pay its price for nothing until the Crown. After that every colony gets the levels from the Footings on.' },
       { head: 'The four wonders', do: [
         'Thatch Mound: rises by chambers dug (60, 120, 180). It takes the sting out of winter. Price: chambers gather half again as much |mould|.',
