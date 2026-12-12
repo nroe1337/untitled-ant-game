@@ -126,5 +126,7 @@ new standing rule in a thread, add it here in the same pull request.
 - Next up: Nate's week of playtesting, then the three new castes, the zoom-out steps, colony curses and the balance pass.
 - Later ideas Nate liked: building the placeholder screens that techs point at (`screen` tags in techs2.ts),
   a balance playtest pass, and colony curses.
-- A blanket / tapestry mechanic (Nate, Dec 12: he likes blankets; where it fits is still open). First pitch: the colony's
-  history woven by weavers in silk, a row per colony, kept for good, with beetle ivory as the loom's material.
+- A blanket / tapestry mechanic (Nate, Dec 12: he likes blankets; where it fits is still open). Nate's shape: a hanging cloth
+  of rows (a table), each row with text beside it saying what it gives. Motifs are earned from deeds and placed in rows; they
+  can be rearranged, and combos of motifs in a row (order doesn't matter) give different bonuses. Beetle ivory lengthens the
+  loom (more rows). Mockup: project files `ant-game/mockups/tapestry.html`.
