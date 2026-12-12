@@ -28,6 +28,8 @@ new standing rule in a thread, add it here in the same pull request.
   Optional side research is fine. Milestones should count buildings or deeds, not full stores.
 - Map variants and loot (Nate, Nov 18): nothing on the map disappears, and nothing on the surface adds mould (mould is a nest thing).
   Relics may be flat bonuses.
+- Beetle ivory (Nate, Dec 11): for now it is only amassed, kept through flights (lineage state). Later it becomes the material
+  for a long-term upgrade; don't spend it on anything else meanwhile.
 - Start new bonuses small (e.g. 10% rather than 25% or 50%). It's easier to buff later than to nerf.
 - Show Nate a mockup (an HTML page with a screenshot) of any new screen before coding it.
 - Effect and UI text (what a crown, chamber or button does) stays short and plain: say what it does.
@@ -107,7 +109,10 @@ new standing rule in a thread, add it here in the same pull request.
   (wire ants for Settlement, sun carriers for Industry, daughter queens for Network).
 - Stronghold tiles: termite mound, wasp nest, antlion pits, with the majors' Garrison post. Tile art is 8x8, drawn in code (`SH_ART` in the map system).
 - Map (Nov 17): 4 zoom levels (`MAP.zooms`, start 32x20) and a see-through minimap that folds away.
-- Honey Vault (Nov 17): choosing it builds the vault; it rises by minutes living on vault food, not by idling with full stores.
+- Honey Vault (Dec 11, replaces Nov 17): the vault is a hoard, not a famine guard (starving rarely happens, and living on it was
+  managerial overhead). Overflow food goes in by itself; the wonder rises by food banked. Thresholds of food held switch rules on
+  (pay food costs, buy a rumour, turn into jelly, buy off raiders), so spending is a choice. Levels lower the thresholds.
+  Never remove expedition risk (Nate, Dec 11).
 - Wonders (Nov 17, `src/systems/wonders`, `WONDERS` in balance.ts): four ways of life (Thatch Mound, Bivouac, Honey Vault, Canopy).
   Blueprints come from the termite mound, the wasp nest (searched while manned), rumoured places and the rival queen.
   One wonder per colony, raised by its activity in three stages, 5 kept levels. The old tile wonders are gone; a few of

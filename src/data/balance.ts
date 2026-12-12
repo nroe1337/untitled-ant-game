@@ -868,15 +868,15 @@ export const WONDERS = {
     vault: {
       name: 'The Honey Vault', real: 'Honeypot ants hang living jars of nectar from the roof.',
       from: 'rumour', where: 'rumoured places', how: 'Each rumoured place your parties pick clean is a search.', every: 0, chance: 0.25,
-      act: 'minutes living on vault food', goals: [30, 90, 180],
-      note: 'Choosing it builds the vault: food that would overflow goes in, and comes out when the stores run low. Fill it, then move foragers to other work and live on it.',
+      act: 'food banked', goals: [6000, 18000, 36000],
+      note: 'Choosing it builds the vault: food that would spill over full stores goes in instead, with no limit. The more it holds, the more it does (see the thresholds below). Spending honey can drop it back under one.',
       cost: 'Everyone smells it. Raids are a quarter bigger and steal twice as much when they get in.',
       levels: [
-        'The vault keeps the food stores half full, not just off empty.',
-        'Vault food can pay for anything that costs food.',
-        'The vault slowly turns into royal jelly.',
-        'Soil and seeds overflow into the vault too, and it can pay those costs.',
-        'A flight carries a quarter of the vault to the next colony.',
+        'Every threshold is 15% lower.',
+        'Thresholds 15% lower again. Raiders that get in steal from the vault, not the food stores.',
+        'Thresholds 15% lower again. A bought rumour costs half as much.',
+        'Thresholds 15% lower again. The vault turns into royal jelly twice as fast.',
+        'Thresholds 15% lower again. A flight carries a quarter of the vault to the next colony.',
       ],
     },
     canopy: {
@@ -895,9 +895,17 @@ export const WONDERS = {
   } as Record<string, { name: string; real: string; from: string; where: string; how: string; every: number; chance: number; act: string; note?: string; goals: number[]; cost: string; levels: string[] }>,
   thatch: { mould: 0.5 },
   bivouac: { share: 0.1, reach: 3, farReach: 6, move: 300, campaign: -0.5 },
-  /** Choosing the Vault gives the vault itself: food overflow goes in (no limit) and comes out when the stores drop
-   *  under feedAt of the cap. It rises by time spent being fed that way (Nov 17), so the play is fill, then spend. */
-  vault: { raid: 0.25, steal: 1, feedAt: 0.05, feedUpTo: 0.5, jellyFood: 400, jellyRate: 2, carry: 0.25 },   // jellyRate: vault food turned per second; jellyFood: food per jelly
+  /** Choosing the Vault gives the vault itself: food overflow goes in (no limit). It is a hoard (Nate, Dec 11): it rises
+   *  by food banked, and while it holds a threshold's worth that threshold's rule is on. Each wonder level cuts every
+   *  threshold by `cut`. It also tops the stores back up to feedAt of the cap if they nearly run out. */
+  vault: { raid: 0.25, steal: 1, feedAt: 0.05, jellyFood: 400, jellyRate: 2, carry: 0.25, cut: 0.15,
+    rumourCost: 1000, rumourCd: 600, buyoffPer: 250,
+    thresholds: [
+      { id: 'pay', at: 1000, name: 'Honey pays', desc: 'Vault food can pay for anything that costs food.' },
+      { id: 'rumour', at: 4000, name: 'Honey buys news', desc: 'Trade honey to a passing colony for a rumour (Surface tab).' },
+      { id: 'jelly', at: 10000, name: 'Honey turns to jelly', desc: 'The vault slowly turns into royal jelly.' },
+      { id: 'buyoff', at: 20000, name: 'Honey buys peace', desc: 'Raiders that get in are bought off with honey: they steal nothing, kill no workers and wreck no chambers.' },
+    ] },
   canopy: { soil: 1, living: [2, 4] },
   /** Saves from the old tile wonders: every `oldPerSign` old levels is one sign toward a blueprint. */
   oldPerSign: 2,
@@ -1048,6 +1056,7 @@ export const RES_DESC: Record<string, string> = {
   mould: 'Gathers in every chamber of the nest. Slows the brood, and past 500 rots eggs, spoils food and sickens workers. The queen, nurses and Purification chambers scrub it away.',
   ant: 'Hatched from the brood. Each one eats food and can take a job. Resting chambers and halls give them room.',
   food: 'Brought in by foragers and your own clicks. Feeds every worker and larva, and pays for chambers. Food stores hold more.',
+  honey: 'Food in the Honey Vault. Fills from food that would spill over full stores, and has no limit. The more it holds, the more it does: see its thresholds on the Wonder tab.',
   reserve: 'Banked by repletes from spare food. Fed back to the colony when the stores run dry. Each replete holds 20.',
   soil: 'Dug out by diggers. Pays for every chamber. Soil pits hold more.',
   knowledge: 'Gathered by elders. Pays for research and techniques. Halls of elders and Memory vaults hold more.',
@@ -1060,7 +1069,7 @@ export const RES_DESC: Record<string, string> = {
   fibre: 'Brought home by expeditions and from grass on the Map. Pays for land claims, harbours and rafts. Twig lofts hold more.',
   pebble: 'Brought home by expeditions, from stones on the Map, and dug up by diggers once the Map is open. Pays for outposts and fortifications. Soil pits hold more.',
   brick: 'Pressed from soil by brickmakers. Builds Guard posts, Worker halls and other sturdy chambers. Soil pits hold more.',
-  ivory: 'A rare find at rumoured places. Pack mules bring home more. Kept until spent.',
+  ivory: 'A rare find at rumoured places. Pack mules bring home more. Kept through flights.',
   navmark: 'Earned by boats that come home: one for every 2 minutes on the water. Buys navigation upgrades on the Waters tab. Kept until spent.',
   captmark: 'Earned by winged sorties that come home: more for farther cells. Buys flight upgrades in the World view of the Map. Kept until spent.',
   resin: 'Brought home by expeditions and from stones on the Map. Seals chambers, granaries and hulls. Resin vats hold more.',

@@ -12,7 +12,7 @@ import { reworkLevel } from '../nest';
 import { idleAnts } from '../jobs';
 import { queenGuard } from '../brood';
 import { awayOf, tilePost } from '../castes';
-import { nearCamp } from '../wonders';
+import { nearCamp, buyOff, vaultStolen, vaultOf, vaultTake } from '../wonders';
 
 const B = WAR.battle;
 const F = WAR.fortifications;
@@ -452,7 +452,9 @@ function endBattle(ctx: Context) {
   const rescued = Math.min(fell, b.rescued ?? 0);
   const medics = Math.max(0.2, 1 + H.medics.per * hl(ctx, 'medics'));
   const soldierLoss = Math.min(fell - rescued, Math.ceil(b.soldiersAtStart * B.maxSoldierLoss * medics));
-  const workerLoss = Math.min(b.workersLost, 2);
+  // the Honey Vault's last threshold: raiders that got in are bought off with honey
+  const bought = b.breaches > 0 && buyOff(ctx, b.breaches);
+  const workerLoss = bought ? 0 : Math.min(b.workersLost, 2);
   const lost = soldierLoss + workerLoss;
   if (lost) {
     ctx.res.add('ant', -lost);
@@ -464,8 +466,10 @@ function endBattle(ctx: Context) {
     if (a && bigs) { const k = Math.min(bigs, a.major ?? 0); a.major -= k; if (S(ctx).replenish) { S(ctx).refill ??= { soldier: 0, major: 0 }; S(ctx).refill!.major += k; } }
   }
   const stealShare = Math.min(B.maxSteal, b.breaches * B.stealPerBreach) * Math.max(0.2, 1 + F.plug.per * fl(ctx, 'plug'));
-  const stolen = ctx.mods.get('noSteal') > 0 ? 0 : ctx.res.amt('food') * Math.min(0.9, stealShare * (1 + ctx.mods.get('stealMult')));
-  ctx.res.add('food', -stolen);
+  const fromVault = vaultStolen(ctx); // Honey Vault level 2: they go for the vault, not the stores
+  const stolen = ctx.mods.get('noSteal') > 0 || bought ? 0 : (fromVault ? vaultOf(ctx, 'food') : ctx.res.amt('food')) * Math.min(0.9, stealShare * (1 + ctx.mods.get('stealMult')));
+  if (fromVault) vaultTake(ctx, stolen); else ctx.res.add('food', -stolen);
+  const stoleWhat = bought ? 'were bought off with honey' : `stole ${fmt(stolen)} ${fromVault ? 'honey' : 'food'}`;
   const clean = !b.breaches;
   const w = b.lvl ?? threat(ctx), sp = b.spoils ?? 1;
   const chitin = Math.round(((b.chitin ?? 0) + (clean ? w * B.wave.clearBonus * sp : 0)) * (1 + H.harvest.per * hl(ctx, 'harvest')));
@@ -473,7 +477,7 @@ function endBattle(ctx: Context) {
   if (chitin) ctx.res.add('chitin', chitin);
   s.rivalArmy = Math.max(5, s.rivalArmy - b.kills);
   const parts = [`${b.kills} raiders killed (+${chitin} chitin)`];
-  if (b.breaches) parts.push(`${b.breaches} got in and stole ${fmt(stolen)} food`);
+  if (b.breaches) parts.push(`${b.breaches} got in and ${stoleWhat}`);
   if (lost) parts.push(`${lost} of ours fell`);
   if (rescued) parts.push(`${rescued} wounded carried home`);
   const chest = clean && sp >= 1 ? chestOf(w) : null; // light bait brings no chest
@@ -488,9 +492,9 @@ function endBattle(ctx: Context) {
   if (soldierLoss) lines.push(`${soldierLoss} soldier${soldierLoss > 1 ? 's' : ''} fell`);
   if (workerLoss) lines.push(`${workerLoss} worker${workerLoss > 1 ? 's' : ''} fell`);
   if (rescued) lines.push(`${rescued} wounded carried home`);
-  if (b.breaches) lines.push(`${b.breaches} got in and stole ${fmt(stolen)} food`);
+  if (b.breaches) lines.push(`${b.breaches} got in and ${stoleWhat}`);
   if (chest) lines.push(`A ${WAR.chests.kinds[chest].name.toLowerCase()}`);
-  if (!clean && Math.random() < T.ruin.chance) {
+  if (!clean && !bought && Math.random() < T.ruin.chance) {
     const [lo, hi] = T.ruin.rooms, n = lo + Math.floor(Math.random() * (hi - lo + 1));
     const got = { n: 0 }; ctx.bus.emit('war:ruin', { n, got });
     if (got.n) { lines.push(`${got.n} chamber${got.n > 1 ? 's' : ''} wrecked`); ctx.log(`They tear through ${got.n > 1 ? `${got.n} chambers` : 'a chamber'} on the way out. The walls can be raised again.`, 'warn', { tab: 'nest', label: 'Go to the Nest tab' }); }
