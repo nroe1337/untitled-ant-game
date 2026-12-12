@@ -1048,6 +1048,7 @@ export const RES_DESC: Record<string, string> = {
   mould: 'Gathers in every chamber of the nest. Slows the brood, and past 500 rots eggs, spoils food and sickens workers. The queen, nurses and Purification chambers scrub it away.',
   ant: 'Hatched from the brood. Each one eats food and can take a job. Resting chambers and halls give them room.',
   food: 'Brought in by foragers and your own clicks. Feeds every worker and larva, and pays for chambers. Food stores hold more.',
+  honey: 'Food in the Honey Vault. Fills from food that would spill over full stores, and has no limit. Tops the food stores back up when they run low.',
   reserve: 'Banked by repletes from spare food. Fed back to the colony when the stores run dry. Each replete holds 20.',
   soil: 'Dug out by diggers. Pays for every chamber. Soil pits hold more.',
   knowledge: 'Gathered by elders. Pays for research and techniques. Halls of elders and Memory vaults hold more.',

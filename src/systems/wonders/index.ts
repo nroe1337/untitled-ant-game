@@ -152,6 +152,11 @@ function vault(ctx: Context, dt: number) {
     s.vault.food -= n; ctx.res.source = 'Honey Vault'; ctx.res.add('jelly', n / WD.vault.jellyFood);
   }
 }
+/** The vault's food shows in Stores as its own row, so the player can watch it fill and empty. */
+function showVault(ctx: Context) {
+  const d = (S(ctx).vault.food ?? 0) - ctx.res.amt('honey');
+  if (Math.abs(d) > 1e-9) { ctx.res.source = d > 0 ? 'Overflow from full food stores' : 'Fed back to the colony'; ctx.res.add('honey', d); }
+}
 
 /** Publish every rule as a shared mod (source 'wonders'). */
 function publish(ctx: Context) {
@@ -203,6 +208,7 @@ export const wonders: GameSystem = {
   id: 'wonders',
   init(ctx) {
     ctx.state.wonders = fresh();
+    ctx.res.define({ id: 'honey', name: 'Honey vault', order: 1.6 });
     ctx.bus.on('loaded', () => {
       const s = S(ctx), old = s as unknown as { levels?: Record<string, number>; reserve?: number };
       for (const [k, v] of Object.entries(fresh())) (s as unknown as Record<string, unknown>)[k] ??= v;
@@ -235,6 +241,7 @@ export const wonders: GameSystem = {
     rise(ctx);
     publish(ctx);
     vault(ctx, dt);
+    showVault(ctx);
   },
   panel: (() => {
     let picks: HTMLElement, card: HTMLElement, sel = 0, sig = '', armed = '';
