@@ -137,11 +137,8 @@ export const vaultOf = (ctx: Context, r: string) => S(ctx)?.vault?.[r] ?? 0;
 const VT = WD.vault;
 /** Is the vault this colony's wonder? Its own rules work from the moment it is chosen; levels make them cheaper. */
 const vaultOn = (ctx: Context) => S(ctx)?.pick === 'vault';
-/** A threshold's amount now: each live level cuts it by VT.cut. */
-export const threshold = (ctx: Context, id: string) => {
-  const t = VT.thresholds.find((x) => x.id === id)!;
-  return Math.round(t.at * Math.pow(1 - VT.cut, live(ctx, 'vault')));
-};
+/** How much honey a threshold needs. Levels never lower it (Nate, Dec 11). */
+export const threshold = (_ctx: Context, id: string) => VT.thresholds.find((x) => x.id === id)!.at;
 /** Is the rule of this threshold on right now (the vault holds at least that much)? */
 export const vaultRule = (ctx: Context, id: string) => vaultOn(ctx) && vaultOf(ctx, 'food') >= threshold(ctx, id);
 export function vaultTake(ctx: Context, n: number) { const s = S(ctx); s.vault.food = Math.max(0, (s.vault.food ?? 0) - n); }
@@ -168,7 +165,10 @@ function vault(ctx: Context, dt: number) {
   s.rumourCd = Math.max(0, (s.rumourCd ?? 0) - dt);
   const spilt = ctx.res.has('food') ? ctx.res.spill('food') : 0; // always drained, so an old spill never lands in a new vault
   if (!on) return;
-  if (spilt > 0) { s.vault.food = (s.vault.food ?? 0) + spilt; s.count += spilt; } // the wonder rises by food banked
+  // level 1: surface materials that spill over are traded in as honey
+  const traded = live(ctx, 'vault') >= 1 ? VT.traded.reduce((a, r) => a + (ctx.res.has(r) ? ctx.res.spill(r) : 0), 0) * VT.trade : 0;
+  const banked = spilt + traded;
+  if (banked > 0) { s.vault.food = (s.vault.food ?? 0) + banked; s.count += banked; } // the wonder rises by food banked
   // a quiet floor: the vault keeps the stores from running dry
   const low = ctx.res.cap('food') * VT.feedAt;
   if (s.vault.food > 0 && ctx.res.amt('food') < low) {
@@ -205,6 +205,10 @@ function publish(ctx: Context) {
   // Honey Vault
   m('raidSize', paying(ctx, 'vault') ? WD.vault.raid : 0);
   m('stealMult', paying(ctx, 'vault') ? WD.vault.steal : 0);
+  // the hoard's small milestones: their mods are on while the vault holds enough
+  const vm: Record<string, number> = {};
+  for (const t of VT.thresholds as { id: string; mods?: Record<string, number> }[]) if (t.mods && vaultRule(ctx, t.id)) for (const [k, v] of Object.entries(t.mods)) vm[k] = (vm[k] ?? 0) + v;
+  for (const k of ['rumourRuns', 'chamberCost', 'soldierPower', 'rumourMax']) ctx.mods.set(k, 'vault', vm[k] ?? 0);
   // Honey pays: vault food can pay food costs while the vault holds the first threshold
   ctx.res.purse.food = vaultRule(ctx, 'pay') ? { amt: () => s.vault.food ?? 0, take: (n) => vaultTake(ctx, n) } : undefined;
   // Canopy
@@ -296,14 +300,13 @@ export const wonders: GameSystem = {
         return el(`div.lvl.${st}` as 'div', {}, el('b', {}, String(k + 1)), el('span', {}, t, st === 'next' ? el('small', {}, mine ? (s.stage >= 3 ? 'Earned next: crown the wonder in another colony.' : 'Crown the wonder in this colony to earn this level.') : 'Crown the wonder in a colony to earn this level.') : null));
       })));
       if (found && id === 'vault') {
-        const held = mine ? vaultOf(ctx, 'food') : 0, cut = 1 - Math.pow(1 - VT.cut, live(ctx, 'vault'));
-        kids.push(el('div.sec', {}, mine ? `Thresholds: the vault holds ${fmt(held, true)} honey` : 'Thresholds: rules that are on while the vault holds this much'));
+        const held = mine ? vaultOf(ctx, 'food') : 0;
+        kids.push(el('div.sec', {}, mine ? `Thresholds: the vault holds ${Math.floor(held).toLocaleString('en-US')} honey` : 'Thresholds: rules that are on while the vault holds this much'));
         kids.push(el('div.levels', {}, ...VT.thresholds.map((t) => {
           const at = threshold(ctx, t.id), on = mine && held >= at;
           return el(`div.lvl.${on ? 'have' : 'todo'}` as 'div', {}, el('b', {}, on ? '✓' : '·'),
             el('span', {}, `${at.toLocaleString('en-US')}: ${t.name}. ${t.desc}`, mine && !on ? el('small', {}, `${Math.ceil(at - held).toLocaleString('en-US')} more to go.`) : null));
         })));
-        if (cut > 0) kids.push(el('p.muted', {}, `Your vault level makes every threshold ${Math.round(cut * 100)}% lower.`));
       }
       if (found) {
         const p = mine ? progress(ctx) : 0;
@@ -311,7 +314,7 @@ export const wonders: GameSystem = {
         if (d.note) kids.push(el('div.hunt', {}, d.note));
         kids.push(el('div.stages', {}, ...WD.stages.map((name, k) => {
           const g = d.goals[k], fill = el('i'); fill.style.width = `${Math.min(1, p / g) * 100}%`;
-          return el('div.stage', {}, el('b', {}, name), el('div.t', {}, `${fmt(Math.min(p, g), true)} of ${g} ${d.act}`), el('div.bar', {}, fill),
+          return el('div.stage', {}, el('b', {}, name), el('div.t', {}, `${Math.floor(Math.min(p, g)).toLocaleString('en-US')} of ${g.toLocaleString('en-US')} ${d.act}`), el('div.bar', {}, fill),
             el('div.t', {}, k === 0 ? 'Switches the wonder on at the levels you own' : k === 1 ? 'Its price is paid from here on' : 'Earns the next level for good'));
         })));
         const b = el('button.wn-act', { type: 'button' }, mine ? 'This colony\'s wonder. It cannot be changed until the next flight.' : s.pick ? 'This colony has already chosen' : armed === id ? 'Really? It cannot be changed until the next flight' : 'Choose for this colony') as HTMLButtonElement;
@@ -353,5 +356,5 @@ dockProject(projRoot, (ctx) => {
   if (projRoot.dataset.k === key) return;
   projRoot.dataset.k = key;
   const fill = el('span.fill'); fill.style.width = `${(Math.min(1, (p - from) / (g - from)) * 100).toFixed(1)}%`;
-  projRoot.replaceChildren(el('div.project', { title: 'Legacy, Wonder' }, el('span.pname', {}, `${d.name}: ${WD.stages[s.stage]}`), el('span.bar', {}, fill), el('span.ppct', {}, `${fmt(Math.min(p, g), true)} / ${g} ${d.act}`)));
+  projRoot.replaceChildren(el('div.project', { title: 'Legacy, Wonder' }, el('span.pname', {}, `${d.name}: ${WD.stages[s.stage]}`), el('span.bar', {}, fill), el('span.ppct', {}, `${Math.floor(Math.min(p, g)).toLocaleString('en-US')} / ${g.toLocaleString('en-US')} ${d.act}`)));
 });

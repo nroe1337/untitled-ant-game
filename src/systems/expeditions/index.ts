@@ -85,7 +85,7 @@ const openRumours = (ctx: Context) => S(ctx).rumours ?? [];
 /** bought: traded for honey (Honey Vault), so no chance roll and no expedition count needed. */
 function hearRumour(ctx: Context, bought = false) {
   const s = S(ctx), open = (s.rumours ??= []);
-  if (open.length >= RU.max) return false;
+  if (open.length >= RU.max + ctx.mods.get('rumourMax')) return false;
   if (!bought) {
     if (s.runs < RU.afterRuns) return false;
     const chance = (ctx.flags.has('tech:talltales') ? RU.tallTales : RU.chance) * (1 + U.eyes.per * lvl(ctx, 'eyes')) + ctx.mods.get('rumourChance');
@@ -103,7 +103,7 @@ function hearRumour(ctx: Context, bought = false) {
   return true;
 }
 /** Honey buys news: a passing colony trades a rumour for vault honey. */
-const roomForRumour = (ctx: Context) => openRumours(ctx).length < RU.max;
+const roomForRumour = (ctx: Context) => openRumours(ctx).length < RU.max + ctx.mods.get('rumourMax');
 function buyRumour(ctx: Context) {
   if (!canBuyRumour(ctx) || !roomForRumour(ctx)) return;
   if (hearRumour(ctx, true)) boughtRumour(ctx);
@@ -449,7 +449,7 @@ export const expeditions: GameSystem = {
           buyBtn.disabled = !canBuyRumour(ctx) || !roomForRumour(ctx);
           buyNote.textContent = !vaultRule(ctx, 'rumour') ? ` The vault needs ${need.toLocaleString('en-US')} honey first (it holds ${fmt(vaultOf(ctx, 'food'))}).`
             : wait > 0 ? ` A passing colony comes by again in ${fmtTime(wait / ctx.speed)}.`
-            : !roomForRumour(ctx) ? ` At most ${RU.max} rumours at once.` : ' A passing colony trades news of a special place.';
+            : !roomForRumour(ctx) ? ` At most ${RU.max + ctx.mods.get('rumourMax')} rumours at once.` : ' A passing colony trades news of a special place.';
         }
         const rkey = rs.map((r) => r.id + r.runs + Math.ceil(r.left / ctx.speed / 60)).join() + s.dest;
         if (rumourList.dataset.key !== rkey) {
