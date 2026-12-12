@@ -868,15 +868,15 @@ export const WONDERS = {
     vault: {
       name: 'The Honey Vault', real: 'Honeypot ants hang living jars of nectar from the roof.',
       from: 'rumour', where: 'rumoured places', how: 'Each rumoured place your parties pick clean is a search.', every: 0, chance: 0.25,
-      act: 'food banked', goals: [6000, 18000, 36000],
-      note: 'Choosing it builds the vault: food that would spill over full stores goes in instead, with no limit. The more it holds, the more it does (see the thresholds below). Spending honey can drop it back under one.',
+      act: 'food banked', goals: [120000, 360000, 720000],
+      note: 'Choosing it builds the vault: food that would spill over full stores goes in instead, with no limit. The more it holds, the more it does (see the thresholds above). Spending honey can drop it back under one.',
       cost: 'Everyone smells it. Raids are a quarter bigger and steal twice as much when they get in.',
       levels: [
-        'Every threshold is 15% lower.',
-        'Thresholds 15% lower again. Raiders that get in steal from the vault, not the food stores.',
-        'Thresholds 15% lower again. A bought rumour costs half as much.',
-        'Thresholds 15% lower again. The vault turns into royal jelly twice as fast.',
-        'Thresholds 15% lower again. A flight carries a quarter of the vault to the next colony.',
+        'Twigs, seeds, resin, fibre and pebbles that spill over full stores are traded into the vault, 10 honey for each.',
+        'Raiders that get in steal from the vault, not the food stores.',
+        'A bought rumour costs half as much.',
+        'The vault turns into royal jelly twice as fast.',
+        'A flight carries a quarter of the vault to the next colony.',
       ],
     },
     canopy: {
@@ -896,15 +896,19 @@ export const WONDERS = {
   thatch: { mould: 0.5 },
   bivouac: { share: 0.1, reach: 3, farReach: 6, move: 300, campaign: -0.5 },
   /** Choosing the Vault gives the vault itself: food overflow goes in (no limit). It is a hoard (Nate, Dec 11): it rises
-   *  by food banked, and while it holds a threshold's worth that threshold's rule is on. Each wonder level cuts every
-   *  threshold by `cut`. It also tops the stores back up to feedAt of the cap if they nearly run out. */
-  vault: { raid: 0.25, steal: 1, feedAt: 0.05, jellyFood: 400, jellyRate: 2, carry: 0.25, cut: 0.15,
-    rumourCost: 1000, rumourCd: 600, buyoffPer: 250,
+   *  by food banked, and while it holds a threshold's worth that threshold's rule is on. Levels never lower the
+   *  thresholds (Nate, Dec 11). It also tops the stores back up to feedAt of the cap if they nearly run out. */
+  vault: { raid: 0.25, steal: 1, feedAt: 0.05, jellyFood: 400, jellyRate: 2, carry: 0.25, trade: 10, traded: ['twig', 'seed', 'resin', 'fibre', 'pebble'],
+    rumourCost: 5000, rumourCd: 600, buyoffPer: 2500,
     thresholds: [
-      { id: 'pay', at: 1000, name: 'Honey pays', desc: 'Vault food can pay for anything that costs food.' },
-      { id: 'rumour', at: 4000, name: 'Honey buys news', desc: 'Trade honey to a passing colony for a rumour (Surface tab).' },
-      { id: 'jelly', at: 10000, name: 'Honey turns to jelly', desc: 'The vault slowly turns into royal jelly.' },
-      { id: 'buyoff', at: 20000, name: 'Honey buys peace', desc: 'Raiders that get in are bought off with honey: they steal nothing, kill no workers and wreck no chambers.' },
+      { id: 'pay', at: 10000, name: 'Honey pays', desc: 'Vault food can pay for anything that costs food.' },
+      { id: 'scent', at: 25000, name: 'Sweet scent', desc: 'Rumoured places stay open for 1 more trip.', mods: { rumourRuns: 1 } },
+      { id: 'rumour', at: 50000, name: 'Honey buys news', desc: 'Trade honey to a passing colony for a rumour (Surface tab).' },
+      { id: 'mortar', at: 100000, name: 'Honey mortar', desc: 'Chambers cost 5% less.', mods: { chamberCost: -0.05 } },
+      { id: 'jelly', at: 200000, name: 'Honey turns to jelly', desc: 'The vault slowly turns into royal jelly.' },
+      { id: 'guard', at: 300000, name: 'Honey-fed guard', desc: 'Soldiers are 5% stronger.', mods: { soldierPower: 0.05 } },
+      { id: 'buyoff', at: 400000, name: 'Honey buys peace', desc: 'Raiders that get in are bought off with honey: they steal nothing, kill no workers and wreck no chambers.' },
+      { id: 'jars', at: 600000, name: 'Golden jars', desc: 'One more rumour can be open at once.', mods: { rumourMax: 1 } },
     ] },
   canopy: { soil: 1, living: [2, 4] },
   /** Saves from the old tile wonders: every `oldPerSign` old levels is one sign toward a blueprint. */

@@ -325,11 +325,12 @@ export const GUIDE: GuidePage[] = [
         'Footings: the wonder switches on, at the levels your line already owns.',
         'Body: from here on its price is paid.',
         'Crown: the wonder gains a level for good. The new level works at once.',
+        'Your home on the {Map} takes the shape of the colony\'s wonder, and grows with every level.',
       ], tip: 'The first time you raise a wonder your line owns no levels, so you pay its price for nothing until the Crown. After that every colony gets the levels from the Footings on.' },
       { head: 'The four wonders', do: [
         'Thatch Mound: rises by chambers dug (60, 120, 180). It takes the sting out of winter. Price: chambers gather half again as much |mould|.',
         'Bivouac: rises by fights won, raids and campaigns (6, 15, 27). A camp you move around the {Map} lets the army and scouts strike far from your land. Price: one worker in ten holds the camp and cannot take a job.',
-        'Honey Vault: choosing it builds a vault with no limit. |food| that would spill over full stores goes in by itself. It rises by food banked (6,000, 18,000, 36,000). While it holds 1,000 it pays food costs, at 4,000 it can buy rumours ({Surface}), at 10,000 it turns into |jelly|, and at 20,000 it buys off raiders. Spending can drop it under a threshold. Each level makes the thresholds 15% lower. Price: raids are a quarter bigger and steal twice as much.',
+        'Honey Vault: choosing it builds a vault with no limit. |food| that would spill over full stores goes in by itself. It rises by food banked (120,000, 360,000, 720,000). The Wonder tab lists its thresholds: while the vault holds enough, each one switches a rule on, from paying food costs at 10,000 to buying rumours ({Surface}), turning into |jelly| and buying off raiders. Spending can drop it under a threshold. Each level adds a rule. Price: raids are a quarter bigger and steal twice as much.',
         'Canopy: rises by tiles claimed (45, 90, 150). The colony lives in the grass it holds. Price: chambers cost twice the |soil|.',
       ], tip: 'The {Wonder} tab lists all five levels of each wonder.' },
     ],

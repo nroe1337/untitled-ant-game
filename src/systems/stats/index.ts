@@ -49,6 +49,7 @@ const job = (ctx: Context, id: string): number => st(ctx).jobs?.assigned?.[id] ?
 const chambers = (ctx: Context, id: string) => ((st(ctx).nest?.order ?? []) as string[]).filter((x) => x === id).length;
 const reworks = (ctx: Context): number[] => Object.values((st(ctx).nest?.reworks ?? {}) as Record<string, number | boolean>).map((l) => (l === true ? 1 : Number(l) || 0)).filter((l) => l > 0);
 const strongholds = (ctx: Context) => ((st(ctx).map?.tiles ?? []) as { sh?: string; o?: string }[]).filter((t) => t.sh && t.o === 'you').length;
+const wonderLvl = (ctx: Context, id: string): number => st(ctx).wonders?.levels?.[id] ?? 0;
 const wonderBest = (ctx: Context) => Math.max(0, ...Object.values((st(ctx).wonders?.levels ?? {}) as Record<string, number>));
 const kinRel = (ctx: Context): { q?: number; trust?: number }[] => Object.values(st(ctx).kin?.rel ?? {});
 const techs = (ctx: Context) => [...ctx.flags].filter((f) => f.startsWith('tech:')).map((f) => f.slice(5));
@@ -226,6 +227,12 @@ const FEATS: { id: string; name: string; desc: string; hidden?: boolean; test: (
   { id: 'blueprints', name: 'Every plan', desc: 'Find all four wonder blueprints.', test: (c) => (st(c).wonders?.found?.length ?? 0) >= 4 },
   { id: 'wonder1', name: 'A wonder of the garden', desc: 'Crown a wonder.', test: (c) => wonderBest(c) >= 1 },
   { id: 'wonder5', name: 'A way of life', desc: 'Raise a wonder to level 5.', test: (c) => wonderBest(c) >= 5 },
+  { id: 'thatch5', name: 'Warm to the core', desc: 'Raise the Thatch Mound to level 5.', test: (c) => wonderLvl(c, 'thatch') >= 5 },
+  { id: 'bivouac5', name: 'Never in one place', desc: 'Raise the Bivouac to level 5.', test: (c) => wonderLvl(c, 'bivouac') >= 5 },
+  { id: 'vault5', name: 'Every jar full', desc: 'Raise the Honey Vault to level 5.', test: (c) => wonderLvl(c, 'vault') >= 5 },
+  { id: 'canopy5', name: 'Above the grass', desc: 'Raise the Canopy to level 5.', test: (c) => wonderLvl(c, 'canopy') >= 5 },
+  { id: 'fourways', name: 'Four ways of life', desc: 'Raise all four wonders to level 5.', test: (c) => ['thatch', 'bivouac', 'vault', 'canopy'].every((id) => wonderLvl(c, id) >= 5) },
+  { id: 'hoard', name: 'A golden hoard', desc: 'Hold 600,000 honey in the vault.', test: (c) => (st(c).wonders?.vault?.food ?? 0) >= 600000 },
   { id: 'fine', name: 'A fine evening', desc: 'Send a nuptial flight on a fine evening.', test: () => false },
   { id: 'traits3', name: 'Her mother\'s daughters', desc: 'Give your line 3 princess traits.', test: (c) => (st(c).lineage?.traits?.length ?? 0) >= 3 },
   { id: 'gene', name: 'Bred true', desc: 'Fix a gene in the Genome.', test: (c) => Object.values((st(c).genome?.expr ?? {}) as Record<string, number>).some((n) => n >= 4) },

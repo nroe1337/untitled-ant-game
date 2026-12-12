@@ -111,8 +111,10 @@ new standing rule in a thread, add it here in the same pull request.
 - Map (Nov 17): 4 zoom levels (`MAP.zooms`, start 32x20) and a see-through minimap that folds away.
 - Honey Vault (Dec 11, replaces Nov 17): the vault is a hoard, not a famine guard (starving rarely happens, and living on it was
   managerial overhead). Overflow food goes in by itself; the wonder rises by food banked. Thresholds of food held switch rules on
-  (pay food costs, buy a rumour, turn into jelly, buy off raiders), so spending is a choice. Levels lower the thresholds.
-  Never remove expedition risk (Nate, Dec 11).
+  (pay food costs, buy a rumour, turn into jelly, buy off raiders), so spending is a choice. Thresholds are big (20x the first draft) with
+  small milestones between, and levels never lower them: each level adds a rule. Never remove expedition risk (Nate, Dec 11).
+- Wonder levels should feel worth chasing (Nate, Dec 11): the home tile on the Map shows the colony's wonder, one 8x8 frame per
+  kept level (`WONDER_ART` in the map system), and each wonder at level 5, all four at 5, and a 600,000 honey hoard are achievements.
 - Wonders (Nov 17, `src/systems/wonders`, `WONDERS` in balance.ts): four ways of life (Thatch Mound, Bivouac, Honey Vault, Canopy).
   Blueprints come from the termite mound, the wasp nest (searched while manned), rumoured places and the rival queen.
   One wonder per colony, raised by its activity in three stages, 5 kept levels. The old tile wonders are gone; a few of
