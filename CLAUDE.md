@@ -126,3 +126,5 @@ new standing rule in a thread, add it here in the same pull request.
 - Next up: Nate's week of playtesting, then the three new castes, the zoom-out steps, colony curses and the balance pass.
 - Later ideas Nate liked: building the placeholder screens that techs point at (`screen` tags in techs2.ts),
   a balance playtest pass, and colony curses.
+- A blanket / tapestry mechanic (Nate, Dec 12: he likes blankets; where it fits is still open). First pitch: the colony's
+  history woven by weavers in silk, a row per colony, kept for good, with beetle ivory as the loom's material.
