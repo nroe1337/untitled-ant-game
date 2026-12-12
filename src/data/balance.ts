@@ -318,7 +318,8 @@ export const MAP = {
   claimTime: 20,            // seconds for a claiming trip, plus claimTimePerTile per tile of distance from the nearest nest or outpost
   claimTimePerTile: 4,
   /** Outposts: built on a tile you hold, with resources only. Each one adds step x the base cost to the next. */
-  outpost: { cost: { soil: 400, pebble: 60, food: 500 }, step: 0.15, living: 6, defence: 2, yieldBoost: 2 },
+  /** spacing: an outpost must stand at least this many tiles (diagonals count as one) from the nest and every other outpost (Nate, Dec 12: spread them out). */
+  outpost: { cost: { soil: 400, pebble: 60, food: 500 }, step: 0.15, living: 6, defence: 2, yieldBoost: 2, spacing: 5 },
   /** Scouting for an outpost: a small party picks one of the best few tiles for an outpost and plants a flag there. */
   survey: { cost: { food: 30, pheromone: 10 }, scouts: 2, time: 20, picks: 3 },
   /** Outpost research (Nov 14). */

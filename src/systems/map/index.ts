@@ -337,7 +337,7 @@ function outpostSpots(ctx: Context) {
   const s = S(ctx), R = reachOf(ctx);
   const spots: { i: number; n: number; kinds: Record<string, number>; fog: number }[] = [];
   s.tiles.forEach((t, i) => {
-    if (t.o !== 'you' || t.core || t.outpost || t.sh || t.w) return;
+    if (t.o !== 'you' || t.core || t.outpost || t.sh || t.w || crowded(ctx, i)) return;
     const [x, y] = xy(i), kinds: Record<string, number> = {};
     let n = 0, fog = 0;
     for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
@@ -352,14 +352,19 @@ function outpostSpots(ctx: Context) {
   const score = (p: { n: number; fog: number }) => 2 * (p.n - p.fog) + p.fog;
   return spots.sort((a, b) => score(b) - score(a));
 }
-const flagValid = (ctx: Context, i: number | null | undefined) => { const t = i == null ? null : S(ctx).tiles[i]; return !!t && t.o === 'you' && !t.outpost && !t.core; };
+/** Too close to the nest or another outpost for an outpost of its own (MAP.outpost.spacing). */
+const crowded = (ctx: Context, i: number) => {
+  const [x, y] = xy(i);
+  return S(ctx).tiles.some((t, j) => j !== i && t.o === 'you' && (t.core || t.outpost) && Math.max(Math.abs(xy(j)[0] - x), Math.abs(xy(j)[1] - y)) < MAP.outpost.spacing);
+};
+const flagValid = (ctx: Context, i: number | null | undefined) => { const t = i == null ? null : S(ctx).tiles[i]; return !!t && t.o === 'you' && !t.outpost && !t.core && !crowded(ctx, i!); };
 const canSurvey = (ctx: Context) => !S(ctx).survey && scoutsFree(ctx) >= MAP.survey.scouts && owned(ctx).some((t) => !t.core && !t.outpost);
 function finishSurvey(ctx: Context) {
   const s = S(ctx);
   s.survey = null;
   // cycle through the best few spots: each new party picks one not shown yet
   const top = outpostSpots(ctx).slice(0, MAP.survey.picks);
-  if (!top.length) { ctx.log('The scouts come home. From here, no outpost would reach new ground.', 'warn'); return; }
+  if (!top.length) { ctx.log(`The scouts come home. No held tile is both ${MAP.outpost.spacing} tiles from the nest and every outpost and able to reach new ground. Claim farther out first.`, 'warn'); return; }
   let tried = (s.flagTried ?? []).filter((i) => top.some((p) => p.i === i));
   let pick = top.find((p) => p.i !== s.flag && !tried.includes(p.i));
   if (!pick) { tried = []; pick = top.find((p) => p.i !== s.flag) ?? top[0]; }
@@ -557,7 +562,7 @@ export const map: GameSystem = {
         build = actionButton({
           ctx, label: 'Build an outpost', costs: () => outpostCost(ctx),
           desc: `+${MAP.outpost.living} living space, +${MAP.outpost.defence} nest defence, tile yields x3`,
-          enabled: (c) => { const i = S(c).selected; const t = i == null ? null : S(c).tiles[i]; return !!t && i === S(c).flag && t.o === 'you' && !t.core && !t.outpost && !t.sh; },
+          enabled: (c) => { const i = S(c).selected; const t = i == null ? null : S(c).tiles[i]; return !!t && i === S(c).flag && t.o === 'you' && !t.core && !t.outpost && !t.sh && !crowded(c, i!); },
           onBuy: (c) => { const t = S(c).tiles[S(c).selected!]; t.outpost = true; basesChanged(); c.log(`An outpost rises on the ${TERRAIN_NAME[t.t].toLowerCase()}.`, 'info'); },
         });
         const abandon = el('button.ghost', { type: 'button', title: 'Pull the workers back. You lose the outpost and what it gives, and its reach for new claims. The land stays yours.' }, 'Abandon outpost') as HTMLButtonElement;
@@ -770,7 +775,7 @@ if (t.sh) {
             : !inReach(ctx, i) ? `Too far from home. Build an outpost within ${reachOf(ctx)} tiles of here to reach it.` : 'Only tiles next to your territory']);
           if (t.o === 'you' && t.outpost) rows.push([t.dm ? 'Daughter mound' : 'Outpost', `Built. Claims reach ${reachOf(ctx)} tiles from here.`]);
           if (i === s.flag && s.flagWhy) rows.push([s.flagWhy.startsWith('Scouts') ? "Scouts' pick" : 'Flag', s.flagWhy.split('\n')[1]]);
-          else if (t.o === 'you' && !t.core && !t.outpost && !t.w && !t.sh) rows.push(['Outpost', 'Only on a flagged tile. Plant a flag or use Scout for an outpost.']);
+          else if (t.o === 'you' && !t.core && !t.outpost && !t.w && !t.sh) rows.push(['Outpost', crowded(ctx, i) ? `Too close to the nest or another outpost. Outposts need ${MAP.outpost.spacing} tiles between them.` : 'Only on a flagged tile. Plant a flag or use Scout for an outpost.']);
 if (tilePost(ctx, 'bridge', i) === 'there') rows.push(['Living bridge', `Held by 2 weavers. Claims reach ${reachOf(ctx)} tiles from here.`]);
           if (tilePost(ctx, 'nest', i) === 'there') rows.push(['Leaf nest', 'Held by 3 weavers. Living space that adds no mould.']);
           if (campAt(ctx) === i) rows.push(['Camp', `The Bivouac's camp. Campaigns reach ${campReach(ctx)} tiles from here.`]);
