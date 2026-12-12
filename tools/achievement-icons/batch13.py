@@ -1,0 +1,56 @@
+import icons
+from icons import P
+# Great beast achievements (Nate, Dec 12)
+A={}
+A['beast1']="""
+......M..M......
+.......MM.......
+.....dddddd.....
+....dMddddMd....
+...dddddddddd...
+.M.dMddddddMd.M.
+..Mdddddddddd.M.
+...dddddddddd...
+.M.dMddddddMd.M.
+..Mdddddddddd.M.
+...dddddddddd...
+....dddddddd....
+................
+................
+.r.r.r.r.r.r.r..
+................"""
+A['beast4']="""
+................
+..bbbb....bbbb..
+.bmbbmb..bmbbmb.
+.bbbbbb..bbbbbb.
+.bbmmbb..bbmmbb.
+..bbbb....bbbb..
+.b....b..b....b.
+................
+................
+..bbbb....bbbb..
+.bmbbmb..bmbbmb.
+.bbbbbb..bbbbbb.
+.bbmmbb..bbmmbb.
+..bbbb....bbbb..
+.b....b..b....b.
+................"""
+A['beast8']="""
+................
+ggg.ggg.ggg.ggg.
+.gg..gg..gg..gg.
+..g...g...g...g.
+..g...g...g...g.
+.gG..gG..gG..gG.
+.G...G...G...G..
+................
+................
+ggg.ggg.ggg.ggg.
+.gg..gg..gg..gg.
+..g...g...g...g.
+..g...g...g...g.
+.gG..gG..gG..gG.
+.G...G...G...G..
+................"""
+icons.ICONS.update({k:v.strip('\n') for k,v in A.items()})

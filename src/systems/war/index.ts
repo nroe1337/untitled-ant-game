@@ -13,6 +13,7 @@ import { idleAnts } from '../jobs';
 import { queenGuard } from '../brood';
 import { awayOf, tilePost } from '../castes';
 import { nearCamp, buyOff, vaultStolen, vaultOf, vaultTake } from '../wonders';
+import { BK, beastAt, kindOf, killBeast, type Beast } from '../map/beasts';
 
 const B = WAR.battle;
 const F = WAR.fortifications;
@@ -59,7 +60,7 @@ interface Boss {
   fx?: Move | 'scream' | 'berserk' | 'death'; fxN?: number;
 }
 type Move = 'brood' | 'acid' | 'scent' | 'cry' | 'burrow';
-interface Campaign { target: number; army: number; elapsed: number; duration: number }
+interface Campaign { target: number; army: number; elapsed: number; duration: number; beast?: string }
 type ShKind = keyof typeof WAR.strongholds.kinds;
 interface WarState {
   rivalArmy: number;
@@ -537,17 +538,18 @@ const adjacentToYou = (ctx: Context, i: number) => {
 const validTarget = (ctx: Context, i: number | null) => {
   if (i == null) return false;
   const t = tiles(ctx)[i];
-  return !!t && t.seen && (t.o === 'rival' || t.o === 'spider' || !!strongholdAt(ctx, i)) && (adjacentToYou(ctx, i) || nearCamp(ctx, i));
+  return !!t && t.seen && (t.o === 'rival' || t.o === 'spider' || !!strongholdAt(ctx, i) || !!beastAt(ctx, i)) && (adjacentToYou(ctx, i) || nearCamp(ctx, i));
 };
 
 /** Campaigns are launched from the Map (Nate, Nov 18: the decision to attack happens on the Map). */
 export const canCampaign = (ctx: Context, i: number | null) => ctx.flags.has('tech:campaigns') && !S(ctx).campaign && !S(ctx).battle && soldiers(ctx) >= 3 && validTarget(ctx, i);
 /** Is this tile something a campaign could go after (enemy ground or a stronghold), whether or not it can go now? */
-export const isWarTarget = (ctx: Context, i: number) => { const t = tiles(ctx)[i]; return !!t && t.seen && (t.o === 'rival' || t.o === 'spider' || !!strongholdAt(ctx, i)); };
+export const isWarTarget = (ctx: Context, i: number) => { const t = tiles(ctx)[i]; return !!t && t.seen && (t.o === 'rival' || t.o === 'spider' || !!strongholdAt(ctx, i) || !!beastAt(ctx, i)); };
 export function launchCampaign(ctx: Context, target: number) {
   if (!canCampaign(ctx, target)) return;
-  S(ctx).campaign = { target, army: soldiers(ctx), elapsed: 0, duration: WAR.campaignTime * Math.max(0.2, 1 + ctx.mods.get('campaignTime')) };
-  ctx.log(`${soldiers(ctx)} soldiers march out to take enemy ground.`);
+  const b = beastAt(ctx, target);
+  S(ctx).campaign = { target, army: soldiers(ctx), elapsed: 0, duration: WAR.campaignTime * Math.max(0.2, 1 + ctx.mods.get('campaignTime')) * (b ? kindOf(b).slow ?? 1 : 1), beast: b?.id };
+  ctx.log(b ? `${soldiers(ctx)} soldiers march out against ${kindOf(b).name.toLowerCase()}.` : `${soldiers(ctx)} soldiers march out to take enemy ground.`);
 }
 /** Why a war target can't be attacked now, or its strength against ours when it can. */
 export function campaignNote(ctx: Context, i: number): [string, string] {
@@ -557,6 +559,8 @@ export function campaignNote(ctx: Context, i: number): [string, string] {
   if (s.campaign) return ['Attack', 'A campaign is already under way.'];
   if (s.battle) return ['Attack', 'Not while a raid is at the gate.'];
   if (soldiers(ctx) < 3) return ['Attack', 'Needs at least 3 soldiers.'];
+  const b = beastAt(ctx, i);
+  if (b) { const n = beastWounds(ctx, b, soldiers(ctx)); return ['Your army', `${fmt(soldiers(ctx) * power(ctx))} strength: about ${n} wound${n === 1 ? '' : 's'} an assault, of ${b.hp} left`]; }
   return ['Strength', `theirs about ${Math.round(enemyStrength(ctx, i))}, yours ${fmt(soldiers(ctx) * power(ctx))}`];
 }
 
@@ -566,6 +570,7 @@ function finishCampaign(ctx: Context) {
   const s = S(ctx), c = s.campaign!;
   s.campaign = null;
   const t = tiles(ctx)[c.target];
+  if (c.beast) { assaultBeast(ctx, c); return; }
   if (strongholdAt(ctx, c.target)) { assaultStronghold(ctx, c); return; }
   const enemy = enemyStrength(ctx, c.target);
   if (t.core && t.o === 'rival') { startBoss(ctx, c.target, enemy); return; }
@@ -589,6 +594,62 @@ function finishCampaign(ctx: Context) {
   ctx.log(`Victory. The tile is ours, with ${got.join(', ')}. ${lost} soldiers fell.`);
   showResult(ctx, 'The campaign', { win: true, title: 'Victory', lines: ['The tile is ours', ...got.map((g) => '+' + g), ...(lost ? [`${lost} soldiers fell`] : [])] });
   if (t.core && owner === 'spider') { addTrophy(ctx, 'spider'); s.spiderDefeated = true; ctx.flags.add('spider:defeated'); ctx.log('The spider is dead. Its web hangs empty in the wind.'); }
+}
+
+// ---- great beasts (see WAR.beasts and ../map/beasts): several assaults each, wounds stay between them ----
+const winterNow = (ctx: Context) => ctx.mods.get('winter') > 0;
+/** Wounds an army of this size would deal (before luck): one per `wound` strength, after the toad swallows its share. */
+function beastWounds(ctx: Context, b: Beast, army: number, luck = 1) {
+  const K = kindOf(b);
+  const fit = Math.max(0, army - (K.swallow ?? 0));
+  let n = Math.floor((fit * power(ctx) * luck) / K.wound);
+  if (K.cap) n = Math.min(n, K.cap);
+  if (K.winter && winterNow(ctx)) n *= K.winter;
+  return Math.min(n, b.hp);
+}
+function assaultBeast(ctx: Context, c: Campaign) {
+  const b = beastAt(ctx, c.target);
+  const name = BK.kinds[c.beast!]?.name.toLowerCase() ?? 'the beast';
+  if (!b || b.id !== c.beast) {
+    ctx.log(`The army reaches the spot, but ${name} has moved on. Nobody fell.`, 'info');
+    showResult(ctx, 'The hunt', { win: false, title: 'Gone', lines: [`${name[0].toUpperCase() + name.slice(1)} has moved on`, 'Nobody fell'] });
+    return;
+  }
+  const K = kindOf(b), lines: string[] = [];
+  const swallowed = Math.min(c.army, K.swallow ?? 0);
+  if (swallowed) lines.push(`${swallowed} soldiers swallowed`);
+  const wounds = beastWounds(ctx, b, c.army, rand(0.85, 1.15));
+  const ambushed = !!K.ambush && c.army < K.ambush;
+  const lost = Math.min(c.army, swallowed + Math.ceil((c.army - swallowed) * K.loss * lossMult(ctx) * (ambushed ? 2 : 1)));
+  ctx.res.add('ant', -lost);
+  loseFighters(ctx, lost);
+  let prey = 0;
+  if (K.prey) { const a = ctx.state.jobs?.assigned as Record<string, number> | undefined; prey = Math.max(1, Math.floor(Math.max(0, ctx.res.amt('ant') - (a?.soldier ?? 0) - (a?.major ?? 0)) * K.prey)); ctx.res.add('ant', -prey); }
+  if (lost + prey) ctx.bus.emit('war:fallen', { n: lost + prey });
+  b.hp -= wounds; b.heal = 0; b.assaults = (b.assaults ?? 0) + 1;
+  const chitin = wounds * K.per;
+  if (chitin) ctx.res.add('chitin', chitin);
+  if (ambushed) lines.push('It struck from hiding');
+  if (K.winter && winterNow(ctx) && wounds) lines.push('It slept through the cold');
+  lines.push(wounds ? `${wounds} wound${wounds > 1 ? 's' : ''} dealt` : 'Not a scratch on it');
+  if (chitin) lines.push(`+${chitin} chitin`);
+  if (lost - swallowed > 0) lines.push(`${lost - swallowed} soldiers fell`);
+  if (prey) lines.push(`${prey} workers taken at the door`);
+  (b.log ??= []).push(`Assault ${b.assaults}: ${c.army} soldiers, ${lost} fell, ${wounds} wound${wounds === 1 ? '' : 's'}.`);
+  if (b.hp > 0) {
+    lines.push(`${b.hp} of ${K.hp} wounds left`);
+    ctx.log(`The army comes home from ${name}. ${lines.join('. ')}.`, 'warn');
+    showResult(ctx, K.name, { win: wounds > 0, title: wounds ? 'Wounded' : 'Thrown back', lines });
+    return;
+  }
+  const first = killBeast(ctx, b);
+  ctx.res.add('ivory', K.ivory); ctx.res.add('chitin', K.chitin);
+  giveHonours(ctx, BK.honours);
+  const got = [`+${K.ivory} beetle ivory`, `+${K.chitin} chitin`, `+${BK.honours} war honours`, ...(first ? [`Trophy: ${K.trophy.name}. ${K.trophy.desc}`] : [])];
+  for (const j of [b.i, b.i + 1, b.i + MAP.cols, b.i + MAP.cols + 1]) ctx.bus.emit('map:capture', { x: j % MAP.cols, y: Math.floor(j / MAP.cols) });
+  ctx.bus.emit('beast:slain', { id: b.id });
+  ctx.log(`${K.name.replace(/^the/i, 'The')} is dead after ${b.assaults} assault${b.assaults === 1 ? '' : 's'}. ${got.join(', ').replace(/\.$/, '')}. Its carcass stays where it fell.`, 'story');
+  showResult(ctx, K.name, { win: true, title: 'The beast falls', lines: [...got, ...lines.filter((l) => !l.startsWith('+'))] });
 }
 
 /** A march on a stronghold. Each kind has its own catch. */

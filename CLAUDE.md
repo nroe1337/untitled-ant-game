@@ -71,6 +71,13 @@ new standing rule in a thread, add it here in the same pull request.
   the Migration tab and the Guide all tell the player that levelling wonders matters.
 - Keep the Guide easy to read. When an age page gets long, move the detail into a topic page and leave a pointer.
 
+## Great beasts
+- Map bosses (Nate, Dec 12; `WAR.beasts`, `src/systems/map/beasts.ts`, assault in the war system): 8 beasts, 4 per colony
+  (the first colony always meets the same 4, later colonies a random draw). 2x2 tiles, 16x16 art. Each takes several
+  assaults (wounds stay, heal slowly), can cost many soldiers or workers, and is rewarding: chitin per assault, ivory,
+  honours and a first-kill trophy on the kill. Each has its own catch; no "only majors can hurt it" rules (Nate).
+  The carcass stays on the Map.
+
 ## Raids
 - Raids are an ongoing system you manage, not a ladder you beat (Nate, Nov 17): no visible wave counter. Strength comes from
   threat (colony size plus a slow creep with time) x luck x bait (`WAR.threat`, `WAR.raidKinds`, `WAR.bait`). Raids come on
@@ -94,6 +101,7 @@ new standing rule in a thread, add it here in the same pull request.
 - Achievement icons (Nov 22): one 16x16 PNG per achievement in `src/assets/achievements/<id>.png`, drawn as text grids by
   `tools/achievement-icons` (run `python3 export.py` there). A new achievement needs an icon, approved by Nate. Style: flat colour,
   no outlines or shading, 2 to 4 colours from the game palette, separate shapes never touching, no white parts on the red ant.
+  Achievements show in folding sections (Nate, Dec 12): put a new one in its section in `SECTIONS` (stats system).
 
 ## Where things stand (Nov 14)
 - Done and merged: research per age with hidden milestones, 64x64 map with outposts, the war batch and the rival

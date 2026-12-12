@@ -264,6 +264,12 @@ export const GUIDE: GuidePage[] = [
         'A stronghold you hold does nothing until 2 majors man it. Open the Garrison post on the {Castes} tab, then man it from the {Map}.',
         'Majors manning the termite mound or the wasp nest also search it every 10 minutes for a wonder blueprint.',
       ], tip: 'You can take all three, and you need all three to migrate. But majors are scarce: man the ones you need now.' },
+      { head: 'Great beasts', do: [
+        'Four great beasts live on the {Map} in each colony, out of eight. After a flight the colony meets a new four.',
+        'March on one like any campaign. No army kills it in one go: each assault deals wounds, and they stay. Left alone it heals slowly.',
+        'Each beast has its own catch (select it to see). Each assault pays |chitin| for the wounds dealt.',
+        'The kill pays |ivory|, chitin and war honours, and the first kill of each kind gives a trophy kept for good. The carcass stays, as your land.',
+      ] },
     ],
   },
   {

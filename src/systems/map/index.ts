@@ -17,6 +17,7 @@ import { TOWN } from '../../data/town';
 import { campAt, campReach, nearCamp, canPitch, pitchCamp, campWait } from '../wonders';
 import { tilePost, canPost, sendToPost, recallFrom, postOpen } from '../castes';
 import { canCampaign, isWarTarget, launchCampaign, campaignNote } from '../war';
+import { BK, beastAt, carcassAt, cover, kindOf, healTime, placeBeasts, tickBeasts, keepBeasts, trophyMods, drawBeast, type Beast } from './beasts';
 const TOWN_SITE_IDS = Object.keys(TOWN.sites);
 
 export type Terrain = 'grass' | 'soil' | 'stone' | 'water' | 'paved';
@@ -24,13 +25,15 @@ export type Owner = 'you' | 'rival' | 'spider' | 'humans' | null;
 /** w: a wonder stands (or is being built) here; dm: the outpost is a daughter mound (Great Mound epic). */
 /** sh: a stronghold stands here (see WAR.strongholds). Untaken it has no owner; taken it is a fort of yours. */
 export type Stronghold = keyof typeof WAR.strongholds.kinds;
-export interface Tile { t: Terrain; o: Owner; seen: boolean; outpost?: boolean; core?: boolean; w?: string; dm?: boolean; sh?: Stronghold;
+export interface Tile { t: Terrain; o: Owner; seen: boolean; outpost?: boolean; core?: boolean; w?: string; dm?: boolean; sh?: Stronghold; bst?: string;
   /** v: the tile's variant (MAP.variants, 0 plain); l: loot lying here, 'cache:<res>' or 'relic:<id>'. */
   v?: number; l?: string }
 interface Claim { i: number; elapsed: number; duration: number; ants: number; cell?: number }
 interface MapState { varV?: number; lootV?: number; relics?: string[]; lookout?: string | null; lookCd?: number; seed: number; tiles: Tile[]; selected: number | null; claims: number; ups?: Record<string, number>; skyUps?: Record<string, number>; auto?: boolean; autoCd?: number; claiming?: Claim | null; v2?: boolean; world?: WorldState;
   /** Scouting for an outpost: the party out, the flag it planted (and why), and the spots already shown. */
-  survey?: { elapsed: number; duration: number; ants: number } | null; flag?: number | null; flagWhy?: string; flagTried?: number[] }
+  survey?: { elapsed: number; duration: number; ants: number } | null; flag?: number | null; flagWhy?: string; flagTried?: number[];
+  /** Great beasts (see ./beasts): this colony's and the carcasses of all before; trophies taken for good. */
+  beasts?: Beast[]; beastsPlaced?: boolean; lastBeasts?: string[]; trophies?: string[] }
 const UPS = fromBalance(MAP.upgrades, (ctx, needs) => !needs || !needs.startsWith('res:') || (ctx.res.has(needs.slice(4)) && ctx.res.get(needs.slice(4)).seen));
 const SKY_UPS = fromBalance(WORLD.skyUps);
 const skyL = (ctx: Context, id: keyof typeof WORLD.skyUps) => S(ctx).skyUps?.[id] ?? 0;
@@ -95,7 +98,7 @@ function placeStrongholds(s: MapState) {
   const byWater = (i: number) => { const [x, y] = xy(i); return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside(x + dx, y + dy) && s.tiles[idx(x + dx, y + dy)].t === 'water'); };
   const placed: number[] = [];
   const apart = (i: number) => placed.every((j) => { const [x, y] = xy(i), [px, py] = xy(j); return Math.max(Math.abs(x - px), Math.abs(y - py)) >= SH.apart; });
-  const free = (i: number) => { const t = s.tiles[i]; return t.o === null && !t.core && !t.w && t.t !== 'water' && t.t !== 'paved'; };
+  const free = (i: number) => { const t = s.tiles[i]; return t.o === null && !t.core && !t.w && !t.bst && t.t !== 'water' && t.t !== 'paved'; };
   const want: Record<Stronghold, (i: number) => boolean> = { antlion: byWater, termite: (i) => s.tiles[i].t !== 'grass', wasp: (i) => s.tiles[i].t === 'grass' };
   for (const kind of ['antlion', 'termite', 'wasp'] as Stronghold[]) {
     const ok = (i: number, strict: boolean) => free(i) && apart(i) && far(i) >= SH.ring[0] && (!strict || (far(i) <= SH.ring[1] && want[kind](i)));
@@ -116,6 +119,7 @@ function reveal(ctx: Context, cx: number, cy: number, r: number) {
       t.seen = true;
       if (t.o === 'rival' && t.core) ctx.log('Scouts map the rival mound itself. It bristles with guards.', 'warn');
       if (t.o === 'spider' && t.core) ctx.log('A web the size of a field. Something waits at its heart.', 'warn');
+      if (t.bst) { const b = beastAt(ctx, idx(x, y)); if (b && !b.seenOnce) { b.seenOnce = true; const K = kindOf(b); ctx.log(`Scouts find a great beast: ${K.name.toLowerCase()}. ${K.real}`, 'story'); ctx.announce(K.name.replace(/^The /, ''), 'A great beast. It takes several assaults to bring down. Select it on the Map to see its catch and what it gives.', { small: true, kicker: 'Scouts report' }); } }
       if (t.sh && t.o !== 'you') { const K = WAR.strongholds.kinds[t.sh]; ctx.log(`Scouts find a stronghold: ${K.name.toLowerCase()}. ${K.catch}`, 'story'); ctx.announce(K.name, 'A stronghold. Select it on the Map to see what it takes, and what it gives.', { small: true, kicker: 'Scouts report' }); }
     }
   }
@@ -162,7 +166,7 @@ function rollVariants(s: MapState) {
   s.varV = 1;
 }
 const nestDist = (i: number) => { const [x, y] = xy(i), [nx, ny] = MAP.nest; return Math.max(Math.abs(x - nx), Math.abs(y - ny)); };
-const lootSpot = (t: Tile) => !t.l && !t.core && !t.sh && !t.w && t.o !== 'you' && t.t !== 'paved';
+const lootSpot = (t: Tile) => !t.l && !t.core && !t.sh && !t.bst && !t.w && t.o !== 'you' && t.t !== 'paved';
 /** Relics: a few new ones each colony, scattered far from the nest on ground that isn't ours. */
 function scatterRelics(s: MapState) {
   for (const t of s.tiles) if (t.l?.startsWith('relic:')) delete t.l;
@@ -315,7 +319,7 @@ const outpostCost = (ctx: Context): Costs =>
 const claimTime = (ctx: Context, i: number) => Math.round(MAP.claimTime + MAP.claimTimePerTile * homeDist(ctx, i));
 /** Stream tiles open with Leaf rafts; patio slabs once soldiers can clear the pavement ants (Street fighting). */
 const openGround = (ctx: Context, t: Tile) =>
-  t.sh && t.o !== 'you' ? false : t.o === null ? t.t !== 'water' || ctx.flags.has('tech:rafts') || !!variantOf(t)?.ford : t.o === 'humans' && !t.core && ctx.flags.has('tech:pavement');
+  (t.sh && t.o !== 'you') || t.bst ? false : t.o === null ? t.t !== 'water' || ctx.flags.has('tech:rafts') || !!variantOf(t)?.ford : t.o === 'humans' && !t.core && ctx.flags.has('tech:pavement');
 export const canClaim = (ctx: Context, i: number | null) => {
   if (i == null) return false;
   const t = S(ctx).tiles[i];
@@ -447,13 +451,18 @@ export const map: GameSystem = {
     const s = S(ctx);
     const tiles = s.tiles.map((t) => ({ ...t, outpost: false, w: undefined, dm: undefined }));
     scatterRelics({ ...s, tiles });
-    return { ...s, tiles, relics: [], selected: null, ups: {}, claiming: null, survey: null, flag: null, flagTried: [], world: s.world ? { ...s.world, sortie: null } : undefined };
+    const bs = keepBeasts({ ...s, tiles });
+    return { ...s, ...bs, relics: [], selected: null, ups: {}, claiming: null, survey: null, flag: null, flagTried: [], world: s.world ? { ...s.world, sortie: null } : undefined };
   },
 
   tick(ctx, dt) {
     const mine = owned(ctx);
     const s = S(ctx);
     placeStrongholds(s);
+    placeBeasts(ctx);
+    for (const b of tickBeasts(ctx, dt)) if (cover(b.i).some((j) => s.tiles[j].seen)) ctx.log(`The ${kindOf(b).name.replace(/^The /, '').toLowerCase()} has moved on.`, 'info');
+    { const tm = trophyMods(ctx); for (const k of ['raidSize', 'expSpeed', 'expLoot', 'soldierPower', 'defence', 'outpostCost', 'claimCost', 'majorAtk']) ctx.mods.set(k, 'beasts', tm[k] ?? 0); }
+    { const held = (s.beasts ?? []).filter((b) => b.dead && s.tiles[b.i].o === 'you').length; if (held && ctx.res.has('chitin')) ctx.res.add('chitin', held * BK.carcass * dt); }
     if (!s.varV) rollVariants(s);
     // expedition parties map the ground they walk through (Nate, Dec 11): the fog lifts one tile around the head of the column
     for (const e of partiesOf(ctx)) if (e.out) { const [x, y] = partyAt(e, e.q); reveal(ctx, Math.floor(x), Math.floor(y), 1); }
@@ -507,7 +516,7 @@ export const map: GameSystem = {
     let autoBox: HTMLInputElement, autoWrap: HTMLElement;
     let abandonWrap: HTMLElement, flagWrap: HTMLElement, campWarWrap: HTMLElement, campWar: ActionButton, lookBox: HTMLElement, lookCheck: HTMLInputElement, postWrap: HTMLElement;
     const postBtns = {} as Record<'bridge' | 'nest' | 'fort', HTMLButtonElement>;
-    let shArt: HTMLCanvasElement;
+    let shArt: HTMLCanvasElement, bArt: HTMLCanvasElement;
     let cam: Camera, ccam: Camera, lastLooking = -1;
     let campWrap: HTMLElement, campBtn: ActionButton;
     let info: HTMLElement, hover: HTMLElement, claim: ActionButton, build: ActionButton, claimWrap: HTMLElement, buildWrap: HTMLElement, summary: HTMLElement, plant: ActionButton, plantWrap: HTMLElement;
@@ -578,7 +587,7 @@ abandonWrap = el('div.row', {}, abandon);
         flagBtn.addEventListener('click', () => { const i = S(ctx).selected; if (i == null || !flagValid(ctx, i)) return; S(ctx).flag = i; S(ctx).flagWhy = 'Your flag.\nPlanted here for an outpost.'; });
         flagWrap = el('div.row', {}, flagBtn);
         campWar = actionButton({
-          ctx, label: 'Launch campaign', desc: 'All soldiers march on this tile. Win and it is ours.',
+          ctx, label: () => (S(ctx).selected != null && beastAt(ctx, S(ctx).selected!) ? 'March on the beast' : 'Launch campaign'), desc: 'All soldiers march on this tile. Win and it is ours. A great beast takes several assaults.',
           enabled: (c) => canCampaign(c, S(c).selected), onBuy: (c) => launchCampaign(c, S(c).selected!),
         });
         campWarWrap = el('div.row', {}, campWar.root);
@@ -595,6 +604,7 @@ abandonWrap = el('div.row', {}, abandon);
           postBtns[id] = b;
         }
         shArt = el('canvas.sh-art', { width: 8, height: 8, hidden: true }) as HTMLCanvasElement;
+        bArt = el('canvas.sh-art', { width: 16, height: 16, hidden: true }) as HTMLCanvasElement;
         postWrap = el('div.row', {}, postBtns.bridge, postBtns.nest, postBtns.fort);
         campBtn = actionButton({
           ctx, label: () => (campWait(ctx) > 0 ? `Pitch the camp here (${Math.ceil(campWait(ctx) / ctx.speed)}s)` : 'Pitch the camp here'),
@@ -634,7 +644,7 @@ abandonWrap = el('div.row', {}, abandon);
           el('div.mapkeysrow', {}, el('p.controls.mapkeys', {}, 'Drag or use the arrow keys to look around. Click a tile to inspect it, or the small map to jump.'), homeBtn),
           el('div.row.mapact', {}, claimWrap, flagWrap, campWarWrap, hover, el('span.grow'), survey.root, buildWrap),
           summary, claimLine, surveyLine, el('div.row', {}, autoWrap, lookBox),
-          el('h3', {}, 'Selected tile'), shArt, info, plantWrap, abandonWrap, postWrap, campWrap,
+          el('h3', {}, 'Selected tile'), shArt, bArt, info, plantWrap, abandonWrap, postWrap, campWrap,
           upsHead, ups.root,
         );
         // ---- the world ----
@@ -721,6 +731,8 @@ abandonWrap = el('div.row', {}, abandon);
         const describe = (i: number | null) => {
           if (i == null) return '';
           const [x, y] = xy(i); const t = s.tiles[i];
+          const bb = t.seen ? beastAt(ctx, i) : undefined;
+          if (bb) return `${x},${y}  ${kindOf(bb).name}, a great beast`;
           return t.seen ? `${x},${y}  ${t.sh ? WAR.strongholds.kinds[t.sh].name : tileName(t)}, ${t.sh && t.o !== 'you' ? 'a stronghold' : OWNER_NAME[String(t.o)]}${t.core ? ' (home)' : ''}` : `${x},${y}  Unexplored`;
         };
         hover.textContent = describe(hoverI) || 'Hover a tile.';
@@ -751,13 +763,13 @@ abandonWrap = el('div.row', {}, abandon);
         claimLine.hidden = !c;
         if (c) { claimText.textContent = `${c.ants} scouts claiming ${c.cell != null ? 'beyond the garden' : xy(c.i).join(',')}. ${Math.ceil((c.duration - c.elapsed) / ctx.speed)}s left.`; bar.set(c.elapsed / c.duration); }
         const i = s.selected;
-        if (i == null) { info.replaceChildren(el('span.muted', {}, 'No tile selected.')); claimWrap.hidden = true; buildWrap.hidden = true; plantWrap.hidden = true; abandonWrap.hidden = true; postBtns.bridge.hidden = postBtns.nest.hidden = postBtns.fort.hidden = true; shArt.hidden = true; campWrap.hidden = true; flagWrap.hidden = true; campWarWrap.hidden = true; return; }
+        if (i == null) { info.replaceChildren(el('span.muted', {}, 'No tile selected.')); claimWrap.hidden = true; buildWrap.hidden = true; plantWrap.hidden = true; abandonWrap.hidden = true; postBtns.bridge.hidden = postBtns.nest.hidden = postBtns.fort.hidden = true; shArt.hidden = true; bArt.hidden = true; campWrap.hidden = true; flagWrap.hidden = true; campWarWrap.hidden = true; return; }
         const t = s.tiles[i];
         const y = tileYield(t);
         const rows: [string, string][] = [['Tile', describe(i)]];
         if (t.seen) {
           const v = variantOf(t);
-          if (t.v && v?.desc) rows.push([v.name, v.desc]);
+          if (t.v && v?.desc && !t.bst) rows.push([v.name, v.desc]);
           if (t.l) rows.push(['Lying here', t.l.startsWith('relic:') ? `${lootName(t.l)}: ${MAP.relics[t.l.slice(6)]?.desc ?? ''} Claim the tile to take it.` : `${lootName(t.l)}. Claim the tile to take it.`]);
           const yl = (m: number) => Object.entries(y).map(([r, v]) => `+${fmt(v * m * yieldMult(ctx))} ${r}/s`).join(', ');
           const boost = outpostMult(ctx, i, null);
@@ -766,10 +778,21 @@ if (t.sh) {
             if (t.o !== 'you') { rows.push(['Stronghold', 'Take it with a campaign, once your land touches it.']); rows.push(['The catch', K.catch]); rows.push(['Manned by 2 majors', K.rule]); }
             else rows.push([on ? 'Manned' : 'Not manned', on ? K.rule : `Empty, so it does nothing. With 2 majors here: ${K.rule}`]);
           }
+          const bst = beastAt(ctx, i), dead = carcassAt(ctx, i);
+          if (bst) {
+            const K = kindOf(bst);
+            rows.push(['Great beast', K.real]);
+            rows.push(['Its catch', K.catch]);
+            rows.push(['Wounds', `${bst.hp} of ${K.hp} left. ${bst.hp < K.hp ? `Heals one in ${Math.ceil((healTime(bst) - bst.heal) / ctx.speed / 60)} min.` : `Each ${K.wound} strength in an assault deals one. Wounds stay between assaults.`}`]);
+            rows.push(['Each assault', `+${K.per} chitin a wound dealt`]);
+            rows.push(['When it falls', `+${K.ivory} beetle ivory, +${K.chitin} chitin, +${BK.honours} war honours` + ((S(ctx).trophies ?? []).includes(bst.id) ? '' : `. Trophy, kept for good: ${K.trophy.name} (${K.trophy.desc.replace(/\.$/, '').toLowerCase()})`)]);
+            if (bst.log?.length) rows.push(['Assaults so far', bst.log.slice(-3).join(' ')]);
+          }
+          if (dead) rows.push(['Carcass', `${kindOf(dead).name.replace(/^The /, 'The picked-clean ')}. ${t.o === 'you' ? `+${BK.carcass} chitin/s while held.` : `Hold its tiles for +${BK.carcass} chitin/s.`}`]);
           if (isWarTarget(ctx, i)) rows.push(campaignNote(ctx, i));
-          rows.push(['Yield if held', Object.keys(y).length ? yl(1) : t.t === 'stone' ? `+${MAP.stoneDefence} nest defence` : 'nothing']);
-          if (!t.core && (t.o === null || t.o === 'you' || t.o === 'humans')) rows.push(['Yield with outpost', (Object.keys(y).length ? yl(boost) + ', ' : '') + `+${MAP.outpost.living} living space, +${MAP.outpost.defence} defence`]);
-          if (t.o === null || t.o === 'humans') rows.push(['Can claim?', canClaim(ctx, i)
+          if (!bst) rows.push(['Yield if held', Object.keys(y).length ? yl(1) : t.t === 'stone' ? `+${MAP.stoneDefence} nest defence` : 'nothing']);
+          if (!bst && !t.core && (t.o === null || t.o === 'you' || t.o === 'humans')) rows.push(['Yield with outpost', (Object.keys(y).length ? yl(boost) + ', ' : '') + `+${MAP.outpost.living} living space, +${MAP.outpost.defence} defence`]);
+          if (!bst && (t.o === null || t.o === 'humans')) rows.push(['Can claim?', canClaim(ctx, i)
             ? (s.claiming ? 'A party is already out claiming' : scouts(ctx) >= claimScouts(ctx, i) ? `Yes. ${claimScouts(ctx, i)} scouts, about ${claimTime(ctx, i)}s.` : `Needs ${claimScouts(ctx, i)} scouts (you have ${scouts(ctx)})`)
             : !openGround(ctx, t) ? (t.t === 'water' ? 'Needs Leaf rafts' : t.o === 'humans' ? 'Needs Street fighting' : 'No')
             : !inReach(ctx, i) ? `Too far from home. Build an outpost within ${reachOf(ctx)} tiles of here to reach it.` : 'Only tiles next to your territory']);
@@ -805,6 +828,8 @@ if (tilePost(ctx, 'bridge', i) === 'there') rows.push(['Living bridge', `Held by
             : (at === 'there' ? 'Call the garrison home' : at ? walk : postOpen(ctx, 'fort') ? 'Man the stronghold (2 majors)' : 'Open the Garrison post on the Castes tab');
         }
         shArt.hidden = !(t.seen && t.sh);
+        { const bb = t.seen ? beastAt(ctx, i) ?? carcassAt(ctx, i) : undefined; bArt.hidden = !bb;
+          if (bb && bArt.dataset.k !== bb.id + bb.dead + bb.i) { bArt.dataset.k = bb.id + bb.dead + bb.i; const g = bArt.getContext('2d')!; const [ax, ay] = xy(bb.i); g.clearRect(0, 0, 16, 16); cover(bb.i).forEach((j, n) => { g.fillStyle = TERRAIN_COLOR[s.tiles[j].t]; g.fillRect((n % 2) * 8, Math.floor(n / 2) * 8, 8, 8); }); void ax; void ay; drawBeast(g, bb.id, 0, 0, !!bb.dead); } }
         if (t.seen && t.sh && shArt.dataset.k !== t.sh + t.t) { shArt.dataset.k = t.sh + t.t; const g = shArt.getContext('2d')!; g.fillStyle = TERRAIN_COLOR[t.t]; g.fillRect(0, 0, 8, 8); drawStronghold(g, t.sh, 0, 0); }
         void fmt;
       },
@@ -1070,6 +1095,14 @@ function drawMap(cv: HTMLCanvasElement, s: MapState, reach: (i: number) => boole
     }
     if (posts.camp === i) { rect(c, X + 2, Y + 2, 4, 4, '#7a2f18'); rect(c, X + 3, Y + 1, 2, 5, '#c4532f'); rect(c, X + 1, Y + 6, 6, 1, '#c4532f'); }
   });
+  // great beasts: 16x16 over their four tiles, carcasses in bone; tiles still under fog stay fogged
+  for (const b of s.beasts ?? []) {
+    const cv4 = cover(b.i);
+    if (!cv4.some((j) => s.tiles[j].seen)) continue;
+    const [bx, by] = xy(b.i);
+    drawBeast(c, b.id, bx * T, by * T, !!b.dead);
+    for (const j of cv4) if (!s.tiles[j].seen) { const [fx, fy] = xy(j); rect(c, fx * T, fy * T, T, T, PAL.fog); }
+  }
   const mark = (i: number | null, col: string) => {
     if (i == null) return;
     const [x, y] = xy(i);
