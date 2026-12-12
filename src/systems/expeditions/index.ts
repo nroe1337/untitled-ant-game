@@ -6,6 +6,7 @@ import { fmt } from '../../core/resources';
 import { fromBalance, upgradeList } from '../../core/upgrades';
 import { PAL, blob, rect, setup } from '../../core/pixel';
 import { EXPEDITIONS as X, NEST, MAP } from '../../data/balance';
+import { canBuyRumour, boughtRumour, rumourPrice, rumourWait, vaultRule, threshold, vaultOf } from '../wonders';
 
 /** What happens to a party on the trail, rolled when it leaves and played out partway (at = share of the trip). */
 interface Fate { at: number; lost: number; wipe: boolean; done?: boolean }
@@ -81,13 +82,17 @@ type Dest = { id: string; name: string; time: number; tile: number[]; loss: numb
 const destOf = (id: string): Dest => (X.destinations.find((x) => x.id === id) ?? RU.places.find((x) => x.id === id) ?? X.destinations[0]) as unknown as Dest;
 const isRumour = (id: string) => RU.places.some((x) => x.id === id);
 const openRumours = (ctx: Context) => S(ctx).rumours ?? [];
-function hearRumour(ctx: Context) {
+/** bought: traded for honey (Honey Vault), so no chance roll and no expedition count needed. */
+function hearRumour(ctx: Context, bought = false) {
   const s = S(ctx), open = (s.rumours ??= []);
-  if (s.runs < RU.afterRuns || open.length >= RU.max) return;
-  const chance = (ctx.flags.has('tech:talltales') ? RU.tallTales : RU.chance) * (1 + U.eyes.per * lvl(ctx, 'eyes')) + ctx.mods.get('rumourChance');
-  if (Math.random() >= chance) return;
+  if (open.length >= RU.max) return false;
+  if (!bought) {
+    if (s.runs < RU.afterRuns) return false;
+    const chance = (ctx.flags.has('tech:talltales') ? RU.tallTales : RU.chance) * (1 + U.eyes.per * lvl(ctx, 'eyes')) + ctx.mods.get('rumourChance');
+    if (Math.random() >= chance) return false;
+  }
   const pool = RU.places.filter((p) => !open.some((o) => o.id === p.id));
-  if (!pool.length) return;
+  if (!pool.length) return false;
   const p = pool[Math.floor(Math.random() * pool.length)];
   const runs = RU.runs + (ctx.flags.has('tech:talltales') ? 1 : 0) + ctx.mods.get('rumourRuns');
   open.push({ id: p.id, left: RU.last, runs });
@@ -95,6 +100,13 @@ function hearRumour(ctx: Context) {
   ctx.log(`A rumour: ${p.name}. ${p.note} Open for ${runs} trips before the trail goes cold.`, 'story');
   ctx.announce(p.name, `${p.note} It is on the Surface tab for ${Math.round(RU.last / 60)} minutes and ${runs} trips.`, { small: true, kicker: 'A rumour' });
   ctx.ping('expeditions');
+  return true;
+}
+/** Honey buys news: a passing colony trades a rumour for vault honey. */
+const roomForRumour = (ctx: Context) => openRumours(ctx).length < RU.max;
+function buyRumour(ctx: Context) {
+  if (!canBuyRumour(ctx) || !roomForRumour(ctx)) return;
+  if (hearRumour(ctx, true)) boughtRumour(ctx);
 }
 // ---- pack mules: majors carry for the party ----
 const freeMajors = (ctx: Context) => Math.max(0, (ctx.state.jobs?.assigned?.major ?? 0) - (ctx.busy['job:major'] ?? 0));
@@ -335,7 +347,7 @@ export const expeditions: GameSystem = {
     let viewer: HTMLCanvasElement, captions: HTMLElement, autoBox: HTMLInputElement, autoWrap: HTMLElement, ledger: HTMLElement;
     let markBox: HTMLInputElement, markWrap: HTMLElement;
     let reserveBox: HTMLInputElement, reserveWrap: HTMLElement, reserveCount: HTMLElement;
-    let rumourList: HTMLElement, rumourBox: HTMLElement, mulesEl: HTMLElement, mulesRow: HTMLElement;
+    let rumourList: HTMLElement, rumourBox: HTMLElement, buyBtn: HTMLButtonElement, buyNote: HTMLElement, mulesEl: HTMLElement, mulesRow: HTMLElement;
     let nextBox: HTMLElement, nextTxt: HTMLElement; const nextBar = progressBar();
     let bonusEl: HTMLElement, partyHint: HTMLElement, idleEl: HTMLElement, upsHead: HTMLElement;
     let ups: ReturnType<typeof upgradeList>;
@@ -350,7 +362,9 @@ export const expeditions: GameSystem = {
         destSel = el('select', { id: 'exp-dest' }) as HTMLSelectElement;
         destSel.addEventListener('change', () => { s.dest = destSel.value; if (!isRumour(s.dest)) s.homeDest = s.dest; });
         rumourList = el('div.rumours');
-        rumourBox = el('div.section', { hidden: true }, el('h3', {}, 'Rumours'), rumourList);
+        buyBtn = el('button.ghost', { type: 'button', onclick: () => buyRumour(ctx) }) as HTMLButtonElement;
+        buyNote = el('span.muted');
+        rumourBox = el('div.section', { hidden: true }, el('h3', {}, 'Rumours'), rumourList, el('div.row', {}, buyBtn, buyNote));
         mulesEl = el('span.count');
         const mule = (d: number) => el('button.small', { type: 'button', onclick: () => { s.mules = Math.max(0, Math.min(X.packMules.max, (s.mules ?? 0) + d)); } }, d > 0 ? '+' : '−');
         mulesRow = el('div.row', { hidden: true, title: `Each major guards the party (${X.packMules.guard * 100}% less chance of losing workers or the whole party) and carries rare finds (${X.packMules.rare * 100}% more amber, royal sugar and beetle ivory), but slows it ${X.packMules.slow * 100}%. They never fall on the trail.` },
@@ -425,7 +439,18 @@ export const expeditions: GameSystem = {
         destSel.classList.toggle('rumour', isRumour(s.dest));
         // the rumour board
         const rs = openRumours(ctx);
-        rumourBox.hidden = !rs.length && !(s.heard ?? 0);
+        // Honey buys news (Honey Vault threshold)
+        const honey = ctx.state.wonders?.pick === 'vault';
+        rumourBox.hidden = !rs.length && !(s.heard ?? 0) && !honey;
+        buyBtn.parentElement!.hidden = !honey;
+        if (honey) {
+          const need = threshold(ctx, 'rumour'), wait = rumourWait(ctx);
+          buyBtn.textContent = `Buy a rumour (${fmt(rumourPrice(ctx))} honey)`;
+          buyBtn.disabled = !canBuyRumour(ctx) || !roomForRumour(ctx);
+          buyNote.textContent = !vaultRule(ctx, 'rumour') ? ` The vault needs ${need.toLocaleString('en-US')} honey first (it holds ${fmt(vaultOf(ctx, 'food'))}).`
+            : wait > 0 ? ` A passing colony comes by again in ${fmtTime(wait / ctx.speed)}.`
+            : !roomForRumour(ctx) ? ` At most ${RU.max} rumours at once.` : ' A passing colony trades news of a special place.';
+        }
         const rkey = rs.map((r) => r.id + r.runs + Math.ceil(r.left / ctx.speed / 60)).join() + s.dest;
         if (rumourList.dataset.key !== rkey) {
           rumourList.dataset.key = rkey;

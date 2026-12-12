@@ -12,7 +12,6 @@ import { WONDERS, MAP } from '../../data/balance';
 
 const WD = WONDERS;
 const IDS = Object.keys(WD.list);
-const VAULTED = ['food', 'soil', 'seed'];
 interface WState {
   /** Kept for good. */
   levels: Record<string, number>; found: string[]; signs: Record<string, number>;
@@ -24,6 +23,8 @@ interface WState {
   /** The Bivouac's camp: its tile, and seconds until it can move again. */
   camp: number | null; campCd: number;
   migrated?: boolean;
+  /** Seconds until honey can buy another rumour. */
+  rumourCd?: number;
 }
 const S = (ctx: Context) => ctx.state.wonders as WState;
 const def = (id: string) => WD.list[id];
@@ -46,9 +47,9 @@ const chambers = (ctx: Context) => Object.values((ctx.state.nest?.built ?? {}) a
 function counter(ctx: Context, id: string) {
   if (id === 'thatch') return chambers(ctx);
   if (id === 'canopy') return ctx.state.map?.claims ?? 0;
-  return S(ctx).count; // fights won, or seconds living on vault food
+  return S(ctx).count; // fights won, or food banked in the vault
 }
-const progress = (ctx: Context) => { const s = S(ctx); if (!s.pick) return 0; const n = counter(ctx, s.pick) - s.base; return Math.max(0, s.pick === 'vault' ? n / 60 : n); };
+const progress = (ctx: Context) => { const s = S(ctx); if (!s.pick) return 0; const n = counter(ctx, s.pick) - s.base; return Math.max(0, n); };
 
 // ---- blueprints ----
 function search(ctx: Context, id: string) {
@@ -131,27 +132,55 @@ export function pitchCamp(ctx: Context, i: number) {
   }
 }
 
-// ---- the Honey Vault ----
+// ---- the Honey Vault: a hoard (Nate, Dec 11) ----
 export const vaultOf = (ctx: Context, r: string) => S(ctx)?.vault?.[r] ?? 0;
+const VT = WD.vault;
+/** Is the vault this colony's wonder? Its own rules work from the moment it is chosen; levels make them cheaper. */
+const vaultOn = (ctx: Context) => S(ctx)?.pick === 'vault';
+/** A threshold's amount now: each live level cuts it by VT.cut. */
+export const threshold = (ctx: Context, id: string) => {
+  const t = VT.thresholds.find((x) => x.id === id)!;
+  return Math.round(t.at * Math.pow(1 - VT.cut, live(ctx, 'vault')));
+};
+/** Is the rule of this threshold on right now (the vault holds at least that much)? */
+export const vaultRule = (ctx: Context, id: string) => vaultOn(ctx) && vaultOf(ctx, 'food') >= threshold(ctx, id);
+export function vaultTake(ctx: Context, n: number) { const s = S(ctx); s.vault.food = Math.max(0, (s.vault.food ?? 0) - n); }
+/** Raiders steal from the vault instead of the stores (level 2). */
+export const vaultStolen = (ctx: Context) => vaultOn(ctx) && live(ctx, 'vault') >= 2;
+// rumours bought with honey
+export const rumourPrice = (ctx: Context) => VT.rumourCost * (live(ctx, 'vault') >= 3 ? 0.5 : 1);
+export const rumourWait = (ctx: Context) => S(ctx)?.rumourCd ?? 0;
+export const canBuyRumour = (ctx: Context) => vaultRule(ctx, 'rumour') && rumourWait(ctx) <= 0;
+export function boughtRumour(ctx: Context) {
+  vaultTake(ctx, rumourPrice(ctx)); S(ctx).rumourCd = VT.rumourCd;
+  ctx.log(`A passing colony takes ${fmt(rumourPrice(ctx))} honey for its news.`, 'info');
+}
+/** Raiders that got in, bought off with honey: true if the vault paid. */
+export function buyOff(ctx: Context, breaches: number) {
+  if (!vaultRule(ctx, 'buyoff')) return false;
+  const n = breaches * VT.buyoffPer;
+  vaultTake(ctx, n);
+  ctx.log(`The vault opens for the raiders. ${fmt(n)} honey sends them home with full crops.`, 'story');
+  return true;
+}
 function vault(ctx: Context, dt: number) {
-  // the vault itself comes with choosing it (Nov 17): it is how this wonder rises, so it works from level 0
-  const s = S(ctx), L = live(ctx, 'vault'), on = s.pick === 'vault';
-  for (const r of VAULTED) {
-    const spilt = ctx.res.has(r) ? ctx.res.spill(r) : 0; // always drained, so an old spill never lands in a new vault
-    if ((r === 'food' ? on : L >= 4) && spilt > 0) s.vault[r] = (s.vault[r] ?? 0) + spilt;
-  }
+  const s = S(ctx), on = vaultOn(ctx);
+  s.rumourCd = Math.max(0, (s.rumourCd ?? 0) - dt);
+  const spilt = ctx.res.has('food') ? ctx.res.spill('food') : 0; // always drained, so an old spill never lands in a new vault
   if (!on) return;
-  const cap = ctx.res.cap('food'), low = cap * (L >= 1 ? WD.vault.feedUpTo : WD.vault.feedAt);
+  if (spilt > 0) { s.vault.food = (s.vault.food ?? 0) + spilt; s.count += spilt; } // the wonder rises by food banked
+  // a quiet floor: the vault keeps the stores from running dry
+  const low = ctx.res.cap('food') * VT.feedAt;
   if (s.vault.food > 0 && ctx.res.amt('food') < low) {
     const n = Math.min(s.vault.food, low - ctx.res.amt('food'));
     ctx.res.source = 'Honey Vault'; ctx.res.add('food', n); s.vault.food -= n;
-    s.count += dt; // the wonder rises by time the colony lives on vault food
   }
-  if (L >= 3 && ctx.res.has('jelly') && s.vault.food > 0 && ctx.res.amt('jelly') < ctx.res.cap('jelly')) {
-    const n = Math.min(s.vault.food, WD.vault.jellyRate * dt);
-    s.vault.food -= n; ctx.res.source = 'Honey Vault'; ctx.res.add('jelly', n / WD.vault.jellyFood);
+  if (vaultRule(ctx, 'jelly') && ctx.res.has('jelly') && ctx.res.amt('jelly') < ctx.res.cap('jelly')) {
+    const n = Math.min(s.vault.food, VT.jellyRate * (live(ctx, 'vault') >= 4 ? 2 : 1) * dt);
+    s.vault.food -= n; ctx.res.source = 'Honey Vault'; ctx.res.add('jelly', n / VT.jellyFood);
   }
 }
+
 /** The vault's food shows in Stores as its own row, so the player can watch it fill and empty. */
 function showVault(ctx: Context) {
   const d = (S(ctx).vault.food ?? 0) - ctx.res.amt('honey');
@@ -176,8 +205,8 @@ function publish(ctx: Context) {
   // Honey Vault
   m('raidSize', paying(ctx, 'vault') ? WD.vault.raid : 0);
   m('stealMult', paying(ctx, 'vault') ? WD.vault.steal : 0);
-  const vl = live(ctx, 'vault');
-  for (const r of VAULTED) ctx.res.purse[r] = vl >= (r === 'food' ? 2 : 4) ? { amt: () => s.vault[r] ?? 0, take: (n) => { s.vault[r] = Math.max(0, (s.vault[r] ?? 0) - n); } } : undefined;
+  // Honey pays: vault food can pay food costs while the vault holds the first threshold
+  ctx.res.purse.food = vaultRule(ctx, 'pay') ? { amt: () => s.vault.food ?? 0, take: (n) => vaultTake(ctx, n) } : undefined;
   // Canopy
   const ca = live(ctx, 'canopy');
   m('wonderSoil', paying(ctx, 'canopy') ? WD.canopy.soil : 0);
@@ -231,7 +260,7 @@ export const wonders: GameSystem = {
   isUnlocked: (ctx) => { const s = S(ctx); return s.found.length > 0 || Object.keys(s.signs).length > 0 || bestWonder(ctx) > 0 || ctx.flags.has('stronghold:held') || ctx.flags.has('rival:defeated') || ctx.flags.has('legacy:flown'); },
   keep(ctx) {
     const s = S(ctx), carry = live(ctx, 'vault') >= 5 ? WD.vault.carry : 0;
-    return { ...fresh(), levels: s.levels, found: s.found, signs: s.signs, vault: Object.fromEntries(VAULTED.map((r) => [r, Math.floor((s.vault[r] ?? 0) * carry)])) };
+    return { ...fresh(), levels: s.levels, found: s.found, signs: s.signs, vault: { food: Math.floor((s.vault.food ?? 0) * carry) } };
   },
   tick(ctx, dt) {
     const s = S(ctx);
@@ -266,6 +295,16 @@ export const wonders: GameSystem = {
         const st = k < L ? 'have' : k === L && found ? 'next' : 'todo';
         return el(`div.lvl.${st}` as 'div', {}, el('b', {}, String(k + 1)), el('span', {}, t, st === 'next' ? el('small', {}, mine ? (s.stage >= 3 ? 'Earned next: crown the wonder in another colony.' : 'Crown the wonder in this colony to earn this level.') : 'Crown the wonder in a colony to earn this level.') : null));
       })));
+      if (found && id === 'vault') {
+        const held = mine ? vaultOf(ctx, 'food') : 0, cut = 1 - Math.pow(1 - VT.cut, live(ctx, 'vault'));
+        kids.push(el('div.sec', {}, mine ? `Thresholds: the vault holds ${fmt(held, true)} honey` : 'Thresholds: rules that are on while the vault holds this much'));
+        kids.push(el('div.levels', {}, ...VT.thresholds.map((t) => {
+          const at = threshold(ctx, t.id), on = mine && held >= at;
+          return el(`div.lvl.${on ? 'have' : 'todo'}` as 'div', {}, el('b', {}, on ? '✓' : '·'),
+            el('span', {}, `${at.toLocaleString('en-US')}: ${t.name}. ${t.desc}`, mine && !on ? el('small', {}, `${Math.ceil(at - held).toLocaleString('en-US')} more to go.`) : null));
+        })));
+        if (cut > 0) kids.push(el('p.muted', {}, `Your vault level makes every threshold ${Math.round(cut * 100)}% lower.`));
+      }
       if (found) {
         const p = mine ? progress(ctx) : 0;
         kids.push(el('div.sec', {}, mine ? `Rising in this colony, by ${d.act}` : `How it rises: by ${d.act}, counted from when you choose it`));
@@ -294,7 +333,7 @@ export const wonders: GameSystem = {
       },
       update(_root, ctx) {
         const s = S(ctx);
-        const key = [sel, armed, s.pick, s.stage, s.found.join(), IDS.map((id) => `${s.signs[id] ?? 0}${wonderLevel(ctx, id)}`).join(), Math.floor(progress(ctx) * 10)].join('|');
+        const key = [sel, armed, s.pick, s.stage, s.found.join(), IDS.map((id) => `${s.signs[id] ?? 0}${wonderLevel(ctx, id)}`).join(), Math.floor(progress(ctx) * (s.pick === 'vault' ? 0.1 : 10)), s.pick === 'vault' ? VT.thresholds.map((t) => vaultRule(ctx, t.id) ? 1 : 0).join('') + Math.floor(vaultOf(ctx, 'food') / 50) : ''].join('|');
         if (key === sig) return;
         sig = key;
         draw(ctx);
