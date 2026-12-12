@@ -101,6 +101,7 @@ new standing rule in a thread, add it here in the same pull request.
 - Achievement icons (Nov 22): one 16x16 PNG per achievement in `src/assets/achievements/<id>.png`, drawn as text grids by
   `tools/achievement-icons` (run `python3 export.py` there). A new achievement needs an icon, approved by Nate. Style: flat colour,
   no outlines or shading, 2 to 4 colours from the game palette, separate shapes never touching, no white parts on the red ant.
+  Achievements show in folding sections (Nate, Dec 12): put a new one in its section in `SECTIONS` (stats system).
 
 ## Where things stand (Nov 14)
 - Done and merged: research per age with hidden milestones, 64x64 map with outposts, the war batch and the rival
