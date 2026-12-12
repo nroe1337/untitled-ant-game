@@ -868,7 +868,7 @@ export const WONDERS = {
     vault: {
       name: 'The Honey Vault', real: 'Honeypot ants hang living jars of nectar from the roof.',
       from: 'rumour', where: 'rumoured places', how: 'Each rumoured place your parties pick clean is a search.', every: 0, chance: 0.25,
-      act: 'food banked', goals: [6000, 18000, 36000],
+      act: 'food banked', goals: [30000, 90000, 180000],
       note: 'Choosing it builds the vault: food that would spill over full stores goes in instead, with no limit. The more it holds, the more it does (see the thresholds below). Spending honey can drop it back under one.',
       cost: 'Everyone smells it. Raids are a quarter bigger and steal twice as much when they get in.',
       levels: [
@@ -901,10 +901,10 @@ export const WONDERS = {
   vault: { raid: 0.25, steal: 1, feedAt: 0.05, jellyFood: 400, jellyRate: 2, carry: 0.25, cut: 0.15,
     rumourCost: 1000, rumourCd: 600, buyoffPer: 250,
     thresholds: [
-      { id: 'pay', at: 1000, name: 'Honey pays', desc: 'Vault food can pay for anything that costs food.' },
-      { id: 'rumour', at: 4000, name: 'Honey buys news', desc: 'Trade honey to a passing colony for a rumour (Surface tab).' },
-      { id: 'jelly', at: 10000, name: 'Honey turns to jelly', desc: 'The vault slowly turns into royal jelly.' },
-      { id: 'buyoff', at: 20000, name: 'Honey buys peace', desc: 'Raiders that get in are bought off with honey: they steal nothing, kill no workers and wreck no chambers.' },
+      { id: 'pay', at: 5000, name: 'Honey pays', desc: 'Vault food can pay for anything that costs food.' },
+      { id: 'rumour', at: 20000, name: 'Honey buys news', desc: 'Trade honey to a passing colony for a rumour (Surface tab).' },
+      { id: 'jelly', at: 50000, name: 'Honey turns to jelly', desc: 'The vault slowly turns into royal jelly.' },
+      { id: 'buyoff', at: 100000, name: 'Honey buys peace', desc: 'Raiders that get in are bought off with honey: they steal nothing, kill no workers and wreck no chambers.' },
     ] },
   canopy: { soil: 1, living: [2, 4] },
   /** Saves from the old tile wonders: every `oldPerSign` old levels is one sign toward a blueprint. */
